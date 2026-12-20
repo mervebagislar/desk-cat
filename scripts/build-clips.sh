@@ -23,12 +23,15 @@ CLIPS=(
   # Same crop as "sit" so switching between them does not jump.
   "meow|kitten-sitting-117426.mp4|0x00D82F|5.95|7.15|880:720:560:160|once|0.5"
   "pet|kitten-sitting-117426.mp4|0x00D82F|5.05|5.6|880:720:560:160|pingpong|0.5"
-  # Stretched out, face turned away, nearly still: played slowly it reads as a nap.
   # AI-made from a frame of the sitting kitten (Higgsfield, Kling 4.5): a side-on walk.
   # 3.942-5.442 s is two strides whose first and last frames match, so it loops forward.
   # Its green is paler and tints the fur, so it needs a tighter key.
   "walk|../ai/kitten-walk-ai.mp4|0x7DDA70|3.942|5.442|1280:620:328:310|once|0.5|0.07:0.04"
-  "sleep|kitten-lying-lookup-117331.mp4|0x00DA30|6.8|7.05|1440:460:200:480|pingpong|0.5"
+  # AI-made too (Higgsfield, Kling 4.5): the kitten lies down, curls up and shuts its eyes.
+  # "settle" plays once (sit -> curled up), then "sleep" breathes with eyes closed.
+  # Same crop for both, so the hand-over at 4.6 s does not jump.
+  "settle|../ai/kitten-sleep-ai.mp4|0x50D05C|1.7|4.6|520:380:90:30|once|1.0|0.12:0.05"
+  "sleep|../ai/kitten-sleep-ai.mp4|0x50D05C|4.6|5.7|520:380:90:30|pingpong|1.0|0.12:0.05"
 )
 
 for spec in "${CLIPS[@]}"; do

@@ -13,3 +13,7 @@ Downloaded 2026-12-20. 1920x1080, 30 fps, green screen.
 ## AI-generated
 
 - `assets/ai/kitten-walk-ai.mp4`: the walk. Made on Higgsfield with Kling 4.5 Preview (image to video) from a frame of `kitten-sitting-117426.mp4` (`assets/ai/kedi-referans.png`). 3.942–5.442 s is used as the walk loop.
+
+- `assets/ai/kitten-sleep-ai.mp4`: also made on Higgsfield (Kling 4.5 Preview, image to video) from
+  `assets/ai/kedi-referans.png`: the kitten lies down, curls up and closes its eyes.
+  Used for the `settle` (1.7–4.6 s) and `sleep` (4.6–5.7 s, ping-pong) clips.

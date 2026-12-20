@@ -106,7 +106,8 @@ const CLIPS = {
   play: { w: 720, h: 230, loop: false },
   meow: { w: 440, h: 360, loop: false },
   pet: { w: 440, h: 360, loop: true },
-  sleep: { w: 720, h: 230, loop: true },
+  settle: { w: 520, h: 380, loop: false },
+  sleep: { w: 520, h: 380, loop: true },
   walk: { w: 640, h: 310, loop: true },
 };
 // Where the head is in each clip (fraction of width/height), for the petting hand.
@@ -116,7 +117,8 @@ const HEAD = {
   pet: [0.264, 0.05],
   meow: [0.264, 0.05],
   rest: [0.28, 0.05],
-  sleep: [0.78, 0.25],
+  settle: [0.31, 0.05],
+  sleep: [0.56, 0.6],
   walk: [0.88, 0.06],
 };
 const SIZES = { small: 0.32, medium: 0.42, large: 0.55 };
@@ -159,7 +161,7 @@ function show(name) {
     }
     next.classList.add("on");
   };
-  next.playbackRate = name === "sleep" ? 0.35 : 1;
+  next.playbackRate = name === "sleep" ? 0.8 : 1;
   next.play().then(swap, swap);
   current = name;
   setZzz(name === "sleep");
@@ -188,6 +190,9 @@ function setZzz(on) {
 
 // One-shot clips go back to idle when they end.
 videos.play.addEventListener("ended", () => idle());
+// Lies down and curls up, then sleeps with its eyes shut.
+videos.settle.addEventListener("ended", () => current === "settle" && show("sleep"));
+const asleep = () => current === "sleep" || current === "settle";
 videos.meow.addEventListener("ended", () => (session ? show("watch") : idle(true)));
 
 // Idle: sit most of the time, lie down now and then, meow once in a while.
@@ -200,15 +205,15 @@ function idle(keepPose) {
     const r = Math.random();
     if (current === "sit" && r < 0.3) show("rest");
     else if (current === "sit" && r < 0.42) show("meow");
-    else if (current === "rest" && r < 0.5) show("sleep");
-    else if (current === "sit" && r < 0.52) show("sleep");
+    else if (current === "rest" && r < 0.5) show("settle");
+    else if (current === "sit" && r < 0.52) show("settle");
     else if ((current === "sit" || current === "rest") && r < 0.85 && tauri) {
       stroll();
       return;
     } else show("sit");
   }
   // Naps last longer than the other poses.
-  const nap = current === "sleep" ? 30000 : 0;
+  const nap = asleep() ? 30000 : 0;
   idleTimer = setTimeout(idle, nap + 20000 + Math.random() * 25000);
 }
 
@@ -351,7 +356,7 @@ function react() {
     return;
   }
   if (walking) stopWalking();
-  if (current === "sleep") {
+  if (asleep()) {
     // Woken up: a sleepy word, then back to sitting.
     say(t("woke"), 2500);
     hop();
@@ -371,7 +376,7 @@ function sleepNow() {
   stopWalking();
   if (petting) petEnd();
   clearTimeout(idleTimer);
-  show("sleep");
+  if (!asleep()) show("settle");
   say(t("sleepy"), 2500);
   // A proper nap: a couple of minutes, or until clicked.
   idleTimer = setTimeout(() => idle(true), 120000 + Math.random() * 60000);
