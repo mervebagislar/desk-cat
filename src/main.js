@@ -476,6 +476,7 @@ function tapFx(x, y) {
 }
 
 async function closeBrowser(dry = false) {
+  dry = dry === true; // only the demo passes true; a click event is not a dry run
   hidePanel();
   if (busy) return;
   stopWalking();
@@ -797,7 +798,7 @@ $("start-focus").addEventListener("click", () => {
 });
 $("act-pet").addEventListener("click", () => petFor(4500));
 $("act-play").addEventListener("click", playTime);
-$("act-browser").addEventListener("click", closeBrowser);
+$("act-browser").addEventListener("click", () => closeBrowser());
 $("act-folder").addEventListener("click", () => fetchFile("file"));
 $("act-sleep").addEventListener("click", sleepNow);
 
