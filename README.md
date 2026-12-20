@@ -1,53 +1,92 @@
-# Desk Cat
+# Desk Cat 🐾
 
-A real kitten that sits on your Windows taskbar and keeps you company while you focus.
+Masaüstünde yaşayan gerçek bir yavru kedi. Ekranının köşesinde oturur, arada miyavlar, gezinir, uyuklar; sen çalışırken yanında durur. Odak süresini tutar, istersen tarayıcını kapatır, iş dosyanı açıp ekrana çekerek getirir.
 
-- Sits or lies down on the taskbar and meows now and then; clicks pass through everywhere except the cat.
-- Click the cat: it meows (or hops, if lying down) and a menu opens with **Pet**, **Play** and the focus timer.
-- **Pet**: a hand strokes the kitten's head, it leans into it, purrs and hearts float up. Stroking the cat with the mouse does the same.
-- **Play**: the kitten rolls over on its back.
-- Focus: a 25 or 50 minute session, or a 5 minute break.
-- Strolls along the taskbar now and then, and turns round at the edge of the screen.
-- Naps now and then: it stretches out and sleeps with little "z"s floating up. Click it to wake it.
-- **Close browser** (Windows): the cat jumps onto the top edge of the browser window in front, walks along it to the close button, meows and closes it, then walks back. It asks the browser to close the way its own X button does, so the browser can still ask about open tabs and brings them back next time. It never does this on its own: only from the menu, the tray, or at the start of a focus session if "Close the browser when focus starts" is ticked in the tray.
-- **Fetch my file**: like in the reel, the cat opens your work file (or folder) and pulls its window in from the right edge of the screen to the middle. Choose the file the first time (or with "Choose the file to fetch…" / "…or choose a folder…" in the tray), or drop any file or folder onto the cat. Programs and scripts are never opened. On macOS moving another app's window needs Accessibility permission (System Settings › Privacy & Security › Accessibility › Desk Cat); without it the file just opens.
-- **Walk** (menu or tray) sends the cat for a stroll right away.
-- `DESKCAT_DEMO=walk,fetch:/path/to/file` runs those actions on start and logs to stderr, for trying things without clicking.
-- While you focus, the kitten lies down and watches the timer. When the session ends it rolls over, a chime plays and it tells you to take a break.
-- Drag the cat to move it. The tray icon has the same timer options, plus pet, play, size, sound on/off, hide/show, "put back in the corner" and quit.
-- Meow and purr sounds are synthesized with Web Audio (the source videos are silent).
-- Turkish or English, following the system language.
+**macOS** ve **Windows**'ta çalışır.
 
-Built with [Tauri 2](https://tauri.app), which uses the system web view instead of bundling a browser, so the app stays small (the cat clips are about 5 MB).
+![Desk Cat: oturuyor, yürüyor, oynuyor, uyuyor](docs/poses.png)
 
-## Layout
+## İndir
 
-| Path | What |
+Son sürüm **[Releases](../../releases/latest)** sayfasında:
+
+| Sistem | Dosya |
 |---|---|
-| `src/` | The page in the window: `index.html`, `style.css`, `main.js`, and the cat clips in `src/clips/` |
-| `src-tauri/` | Rust side: window placement, click-through, tray menu |
-| `assets/source/` | Original green-screen videos and their license (`SOURCES.md`) |
-| `scripts/build-clips.sh` | Turns the source videos into transparent loops (needs ffmpeg) |
+| macOS (Apple Silicon: M1 ve sonrası) | `Desk-Cat-…-mac.dmg` |
+| Windows 10 / 11 (64 bit) | `Desk-Cat-…-windows-setup.exe` (ya da `.msi`) |
 
-## Clips
+### macOS'ta kurulum
 
-`scripts/build-clips.sh` keys out the green screen and writes two versions of each clip:
+1. `.dmg` dosyasını aç, **Desk Cat**'i **Uygulamalar** klasörüne sürükle.
+2. İlk açılışta macOS "geliştirici doğrulanamadı" diyebilir: **Sistem Ayarları → Gizlilik ve Güvenlik**'te en altta **Yine de Aç**'a bas.
+3. Kedi ekranın sağ altında belirir, menüsü üst menü çubuğundaki kedi simgesindedir.
+4. **Dosya getir** ve **Tarayıcıyı kapat** başka uygulamaların pencerelerine dokunduğu için bir kez izin ister: **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik → Desk Cat**'i aç.
 
-- `.webm` (VP9 with alpha): what Windows plays (WebView2).
-- `.mov` (HEVC with alpha): what macOS plays (WKWebView), for local testing. Building these needs a Mac.
+### Windows'ta kurulum
 
-To change which part of a video is used, edit the `CLIPS` table at the top of the script and run `npm run clips`.
+1. `…-windows-setup.exe` dosyasını çalıştır. Yönetici izni istemez.
+2. Kurulum dosyası imzasız olduğu için Windows **"Windows bilgisayarınızı korudu"** uyarısı gösterir. Metnin altındaki küçük **Ek bilgi** yazısına, sonra **Yine de çalıştır**'a bas.
+   - Hiç açılmıyorsa dosyaya sağ tıkla → **Özellikler** → en altta **Engellemeyi kaldır** → **Tamam**, sonra yeniden çalıştır.
+3. Kedi görev çubuğunun üstünde, sağ altta belirir. Menüsü saatin yanındaki simgelerdedir (gizli simgeler okunun **^** içinde olabilir).
 
-## Run and build
+## Neler yapıyor
+
+Kediye tıklayınca miyavlar ve bir panel açılır. Aynı seçenekler menü çubuğundaki (Windows'ta saatin yanındaki) simgede de var.
+
+| | |
+|---|---|
+| **Sev** | Kedi başını uzatır, mırlar, kalpler uçuşur. Fareyle kedinin üstünde gezinerek de sevebilirsin. |
+| **Oyna** | Sırtüstü yuvarlanıp oynar. |
+| **Yürü** | Ekranın altında biraz gezinir, kenara gelince döner. |
+| **Uyu** | "Uyuyacağım, rahatsız etme beni" der, yatıp kıvrılır, gözlerini kapatır. Üstüne tıklayınca uyanır. |
+| **Tarayıcıyı kapat** | Öndeki tarayıcı penceresinin tepesine çıkar, kapatma düğmesine yürür (Mac'te sol üstteki kırmızı düğme, Windows'ta sağ üstteki ✕), patisiyle basar ve geri döner. |
+| **Dosya getir** | Hangi dosyayı (ya da menüden **Klasör getir…** ile klasörü) istediğini sorar, açar ve penceresini ekranın sağ kenarından ortaya çekerek getirir. Dosyayı kedinin üstüne sürükleyip bırakırsan doğrudan onu getirir. |
+| **Odaklan** | Süreyi kendin ayarla: **−** / **+** ile 5'er dakika ya da kutuya yazarak (1–240 dk), sonra **Başlat**. Son seçtiğin süreyi hatırlar. Odak boyunca kedi kıpırdamadan oturur; süre bitince zil çalar, miyavlar ve sevinir. **5 dk mola** da var. |
+| **İsim** | Panelin başlığındaki **✎** ile kediye isim ver. |
+
+Kendi kendine de arada uzanır, miyavlar, gezinir ve uyuklar.
+
+**Menüdeki diğer seçenekler:** 25 / 50 dk odak, durdur, *Odak başlarken tarayıcıyı kapat*, boyut (küçük / orta / büyük), sesi aç / kapat, kediyi gizle / göster, köşeye geri koy, çık.
+
+**Kediyi taşımak için** sürükle. Kedinin dışındaki her yere yapılan tıklama arkadaki pencereye geçer, yani hiçbir şeyi engellemez.
+
+### Güvenlik notları
+
+- Kedi tarayıcıyı **kendiliğinden asla kapatmaz**; yalnızca sen istediğinde ya da *Odak başlarken tarayıcıyı kapat* işaretliyse odak başlarken kapatır. Kapatırken pencerenin kendi kapatma düğmesine basar, yani tarayıcı açık sekmeler için soru sorabilir ve onları bir dahaki sefere geri getirir.
+- **Dosya getir** belgeleri ve klasörleri açar; programları ve betikleri (`.exe`, `.app`, `.sh`, `.bat`, `.ps1` …) **asla açmaz**.
+
+## Geliştirme
+
+[Tauri 2](https://tauri.app) ile yapıldı: ayrı bir tarayıcı paketlemek yerine sistemin web görünümünü kullanır, bu yüzden uygulama küçüktür.
+
+| Yol | Ne |
+|---|---|
+| `src/` | Penceredeki sayfa: `index.html`, `style.css`, `main.js`; kedi klipleri `src/clips/`, miyav sesleri `src/sounds/` |
+| `src-tauri/` | Rust tarafı: pencere yerleşimi, tıklamaların arkaya geçmesi, menü, tarayıcıyı bulup kapatma (`browser.rs`), pencere çekme (`grab.rs`) |
+| `assets/source/`, `assets/ai/` | Kaynak videolar ve lisansları (`assets/source/SOURCES.md`) |
+| `scripts/build-clips.sh` | Yeşil ekranı temizleyip şeffaf klipleri üretir (ffmpeg gerekir) |
+| `scripts/mac-install.sh` | Mac uygulamasını sabit bir sertifikayla imzalar, kurar ve `.dmg`'yi hazırlar |
 
 ```bash
 npm install
-npm run dev        # run locally (macOS or Windows)
-npm run build      # build installers for the OS you are on
+npm run dev                      # yerelde çalıştır
+npx tauri build --bundles app    # Mac uygulamasını derle
+./scripts/mac-install.sh         # imzala, /Applications'a kur, dist-mac/ içine .dmg yap
 ```
 
-Windows installers can also be built without a Windows PC: push this folder to GitHub and run the **Windows build** workflow (`.github/workflows/windows.yml`). The `.exe` and `.msi` appear as a downloadable artifact of the run.
+- **Windows kurulumları** Windows bilgisayar olmadan da derlenir: GitHub'da **Actions → Windows build → Run workflow** (ya da `v*` etiketi gönder). `.exe` ve `.msi` çalışmanın sonunda indirilebilir.
+- **Mac imzası neden önemli:** imzasız (ad-hoc) derlemelerin parmak izi her derlemede değişir ve macOS Erişilebilirlik iznini unutur. `mac-install.sh` uygulamayı her seferinde aynı sertifikayla imzalar, böylece izin güncellemelerden sonra da kalır. Başka bir sertifika için `DESKCAT_IDENTITY` ortam değişkenini ver.
+- **Klipler:** `scripts/build-clips.sh` her klibin iki sürümünü üretir: Windows için `.webm` (VP9 + alfa), macOS için `.mov` (HEVC + alfa, yalnızca Mac'te üretilebilir). Hangi saniyelerin kullanılacağı betiğin başındaki `CLIPS` tablosunda.
+- **Sayfayı tarayıcıda önizle:** `src/` klasörünü sun ve Chromium tabanlı bir tarayıcıda `http://localhost:PORT/?webm` aç.
+- **Elle tıklamadan dene:** `DESKCAT_DEMO=walk,sleep,perch_test` bu menü eylemlerini açılışta sırayla çalıştırır ve günlüğü terminale yazar (`perch_test`: tarayıcının kapatma düğmesine yürür ama basmaz). macOS'ta tarayıcı kapatma denemeleri `~/Library/Logs/Desk Cat/desk-cat.log` dosyasına yazılır.
 
-The installers are not code-signed, so Windows SmartScreen will warn on first install ("More info" → "Run anyway") until a signing certificate is added.
+## Kaynaklar
 
-Preview the page in any Chromium browser: serve `src/` and open `http://localhost:PORT/?webm`.
+- Oturan, uzanan ve oynayan kedi: Pixabay'deki yeşil ekran videoları (Pixabay lisansı, ücretsiz kullanım). Ayrıntılar `assets/source/SOURCES.md`'de.
+- Yürüyen ve uyuyan kedi: aynı kedinin bir karesinden yapay zekâyla üretildi (Higgsfield, Kling 4.5). Miyav sesi de yürüme videosundan alındı.
+
+---
+
+### In English
+
+Desk Cat is a real kitten that lives on your macOS or Windows desktop. It sits in the corner, meows, strolls and naps. It times your focus sessions with a length you choose and meows when time is up. On request it walks to your browser's close button and presses it, and it fetches a work file by pulling its window in from the screen edge. Downloads are on the **Releases** page. The Windows installer is unsigned: choose *More info → Run anyway*. On macOS, allow *Desk Cat* under *Privacy & Security → Accessibility* for fetching and closing windows. The app's interface is in Turkish.
