@@ -461,6 +461,9 @@ invoke("sync_tray", { closeOnFocus });
 const isMac = /Mac OS X|Macintosh/.test(navigator.userAgent);
 const CLOSE_BTN = isMac ? { side: 20, top: 18 } : { side: 23, top: 16 };
 const BAR_FEET = 36; // same as in main.rs
+// Room kept under the cat's feet while it stands on a browser, so its paw
+// can reach down to the close button.
+const PERCH_PAD = 34;
 
 // A little ring where the paw presses.
 function tapFx(x, y) {
@@ -472,7 +475,7 @@ function tapFx(x, y) {
   setTimeout(() => r.remove(), 700);
 }
 
-async function closeBrowser() {
+async function closeBrowser(dry = false) {
   hidePanel();
   if (busy) return;
   stopWalking();
@@ -494,11 +497,17 @@ async function closeBrowser() {
     const stand = isMac ? CLOSE_BTN.side + headOff : Math.max(CLOSE_BTN.side + 48, 70);
     // Land a few steps away on the tab bar, then walk up to the button.
     const start = Math.min(winW - 120, 520);
-    await invoke("perch_on", isMac ? { target, fromLeft: start, onBar: true } : { target, fromRight: start, onBar: true });
+    stageEl.classList.add("perched");
+    const onBar = await invoke(
+      "perch_on",
+      isMac ? { target, fromLeft: start, pad: PERCH_PAD } : { target, fromRight: start, pad: PERCH_PAD },
+    );
     face(isMac);
     show("walk");
     stageEl.classList.remove("away");
-    await walk((isMac ? -(start - stand) : start - stand) * dpr);
+    const went = (await walk((isMac ? -(start - stand) : start - stand) * dpr)) / dpr;
+    // Where it really stopped (the walk keeps the cat on the screen).
+    const at = isMac ? start + went : start - went;
     show("sit");
     await wait(300);
     meowSound();
@@ -506,11 +515,12 @@ async function closeBrowser() {
     show("meow");
     await wait(1400);
     // Paw on the button.
-    const bx = innerWidth / 2 + (isMac ? CLOSE_BTN.side - stand : stand - CLOSE_BTN.side);
-    tapFx(bx, innerHeight - (BAR_FEET - CLOSE_BTN.top));
+    const bx = innerWidth / 2 + (isMac ? CLOSE_BTN.side - at : at - CLOSE_BTN.side);
+    const feet = innerHeight - PERCH_PAD;
+    tapFx(bx, onBar ? feet - (BAR_FEET - CLOSE_BTN.top) : feet + CLOSE_BTN.top);
     hop();
     await wait(150);
-    const closed = await invoke("close_browser", { target });
+    const closed = dry || (await invoke("close_browser", { target }));
     await wait(900);
     // macOS: pressing another app's close button needs Accessibility.
     say(t(closed ? "closed" : "needAx"), closed ? 2500 : 9000);
@@ -519,7 +529,7 @@ async function closeBrowser() {
     await wait(260);
   } finally {
     await invoke("go_home");
-    stageEl.classList.remove("away");
+    stageEl.classList.remove("away", "perched");
     busy = false;
     if (session) focusPose();
     else idle(true);
@@ -903,7 +913,10 @@ tauri?.event.listen("tray", ({ payload }) => {
   // Only from DESKCAT_DEMO, for trying "fetch" with a given file.
   else if (payload.startsWith("fetch:")) fetchFile("file", payload.slice(6));
   else if (payload === "change_folder") fetchFile("folder");
-  else if (payload === "sleep") sleepNow(); else if (payload === "close_on_focus") {
+  else if (payload === "sleep") sleepNow();
+  // Demo only: walks to the close button and presses nothing.
+  else if (payload === "perch_test") closeBrowser(true);
+  else if (payload === "close_on_focus") {
     closeOnFocus = !closeOnFocus;
     localStorage.setItem("closeOnFocus", closeOnFocus ? "1" : "0");
     invoke("sync_tray", { closeOnFocus });

@@ -422,3 +422,8 @@ button.name-edit:hover {
     opacity: 0;
   }
 }
+
+/* Standing on a browser: room under the feet for the paw to reach the button */
+#stage.perched {
+  padding-bottom: 34px;
+}

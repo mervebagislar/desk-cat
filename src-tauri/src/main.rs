@@ -68,10 +68,12 @@ fn find_browser(window: WebviewWindow) -> Option<browser::Target> {
     browser::find(window.scale_factor().unwrap_or(1.0))
 }
 
-/// Moves the cat window so the cat stands on the browser window: on its top
-/// edge, or (`on_bar`, or no room above) down on its tab bar, next to the
-/// window buttons. The cat's middle goes `from_left` logical px in from the
-/// window's left side, else `from_right` px in from its right side.
+/// Moves the cat window so the cat stands on top of the browser window, its
+/// middle `from_left` logical px in from the window's left side (else
+/// `from_right` px in from its right side). The page keeps `pad` logical px
+/// of room under the cat's feet, so the paw can reach the close button.
+/// Returns true when it had to stand on the tab bar instead (Windows, a
+/// window at the very top of the screen).
 #[tauri::command]
 fn perch_on(
     window: WebviewWindow,
@@ -79,12 +81,12 @@ fn perch_on(
     target: browser::Target,
     from_right: Option<f64>,
     from_left: Option<f64>,
-    on_bar: Option<bool>,
-) {
+    pad: Option<f64>,
+) -> bool {
     if let Ok(pos) = window.outer_position() {
         home.0.lock().unwrap().get_or_insert(pos);
     }
-    let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return };
+    let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return false };
     let area_top = window
         .current_monitor()
         .ok()
@@ -92,20 +94,54 @@ fn perch_on(
         .map(|m| m.work_area().position.y)
         .unwrap_or(0);
     let px = |v: f64| (v * scale) as i32;
-    // Not enough room above a maximised window: sit on its tab bar instead.
-    let feet_y = if on_bar.unwrap_or(false) || target.y - px(170.0) < area_top {
-        target.y + px(BAR_FEET)
-    } else {
-        target.y + px(4.0)
-    };
+    // macOS: the cat may stand up over the menu bar (lifted above it for the
+    // moment). Windows: no room above a maximised window, so the tab bar.
+    let on_bar = !cfg!(target_os = "macos") && target.y - px(170.0) < area_top;
+    if cfg!(target_os = "macos") {
+        set_level(&window, ABOVE_MENU_BAR);
+    }
+    let feet_y = if on_bar { target.y + px(BAR_FEET) } else { target.y + px(1.0) };
     let cat_center_x = match from_left {
         Some(l) => target.x + px(l),
         None => target.x + target.w - px(from_right.unwrap_or(190.0)),
     };
     let x = cat_center_x - size.width as i32 / 2;
-    let y = feet_y - size.height as i32;
+    let y = feet_y - size.height as i32 + px(pad.unwrap_or(0.0));
     let _ = window.set_position(PhysicalPosition::new(x, y));
+    if debug() {
+        let w = window.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            eprintln!("[deskcat] perch_on asked y={y} (target y={}) got {:?}", target.y, w.outer_position());
+        });
+    }
+    on_bar
 }
+
+/// macOS window levels: floating (always on top) and just above the menu bar.
+const FLOATING: isize = 3;
+const ABOVE_MENU_BAR: isize = 26;
+
+#[cfg(target_os = "macos")]
+fn set_level(window: &WebviewWindow, level: isize) {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn sel_registerName(name: *const c_char) -> *const c_void;
+        fn objc_msgSend();
+    }
+    let Ok(ns) = window.ns_window() else { return };
+    let w = window.clone();
+    let ns = ns as usize;
+    // AppKit wants the main thread.
+    let _ = w.run_on_main_thread(move || unsafe {
+        let send: extern "C" fn(*mut c_void, *const c_void, isize) = std::mem::transmute(objc_msgSend as *const ());
+        send(ns as *mut c_void, sel_registerName(c"setLevel:".as_ptr()), level);
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_level(_window: &WebviewWindow, _level: isize) {}
 
 /// How far below a browser window's top edge the cat stands on its tab bar
 /// (logical px). The page uses the same number to find the close button.
@@ -183,6 +219,9 @@ fn close_browser(window: WebviewWindow, target: browser::Target) -> bool {
 /// Back to where the cat was before perching (or the taskbar corner).
 #[tauri::command]
 fn go_home(window: WebviewWindow, home: tauri::State<Home>) {
+    if cfg!(target_os = "macos") {
+        set_level(&window, FLOATING);
+    }
     match home.0.lock().unwrap().take() {
         Some(pos) => {
             let _ = window.set_position(pos);
