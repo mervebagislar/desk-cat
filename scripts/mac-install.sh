@@ -10,7 +10,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IDENTITY="${DESKCAT_IDENTITY:-Apple Development: Your Name (TEAMID)}"
+# Which certificate signs the app, first match wins:
+#   1. DESKCAT_IDENTITY (a certificate name or its SHA-1 hash)
+#   2. scripts/signing-identity.local, a one-line file kept out of git
+#   3. the first Apple Development certificate in your keychain
+# List yours with: security find-identity -v -p codesigning
+LOCAL_ID="scripts/signing-identity.local"
+IDENTITY="${DESKCAT_IDENTITY:-}"
+[ -z "$IDENTITY" ] && [ -f "$LOCAL_ID" ] && IDENTITY="$(head -1 "$LOCAL_ID")"
+[ -z "$IDENTITY" ] && IDENTITY="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)"
+[ -n "$IDENTITY" ] || { echo "No Apple Development certificate found. Set DESKCAT_IDENTITY."; exit 1; }
 APP="src-tauri/target/release/bundle/macos/Desk Cat.app"
 [ -d "$APP" ] || { echo "Build first: npx tauri build --bundles app"; exit 1; }
 

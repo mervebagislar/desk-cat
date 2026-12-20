@@ -6,6 +6,15 @@ Masaüstünde yaşayan gerçek bir yavru kedi. Ekranının köşesinde oturur, a
 
 ![Desk Cat: oturuyor, yürüyor, oynuyor, uyuyor](docs/poses.png)
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/panel.png" width="200" alt="Kediye tıklayınca açılan panel"><br><sub>Kediye tıklayınca açılan panel</sub></td>
+    <td align="center"><img src="docs/screenshots/focus.png" width="200" alt="Odak sayacı"><br><sub>Odak süresi</sub></td>
+    <td align="center"><img src="docs/screenshots/pet.png" width="200" alt="Sevilen kedi"><br><sub>Sev</sub></td>
+    <td align="center"><img src="docs/screenshots/sleep.png" width="200" alt="Uyuyan kedi"><br><sub>Uyu</sub></td>
+  </tr>
+</table>
+
 ## İndir
 
 Son sürüm **[Releases](../../releases/latest)** sayfasında:

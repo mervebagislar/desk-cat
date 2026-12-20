@@ -4,3 +4,6 @@ src-tauri/gen/
 .DS_Store
 dist-windows/
 dist-mac/
+
+# Local signing certificate choice (see scripts/mac-install.sh)
+scripts/signing-identity.local
