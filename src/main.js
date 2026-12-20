@@ -264,6 +264,8 @@ function idle(keepPose) {
     } else if (current === "rest" && r < 0.5) {
       sleepNow(); // dozes off now and then, even if nobody asked
       return;
+    } else if (current === "rest" && r < 0.62) {
+      stroll(); // a short wander now and then (sits up first, lies down after)
     } else toRest();
   }
   // Naps last longer than the other poses.
