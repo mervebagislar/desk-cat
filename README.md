@@ -10,7 +10,9 @@ A real kitten that sits on your Windows taskbar and keeps you company while you 
 - Strolls along the taskbar now and then, and turns round at the edge of the screen.
 - Naps now and then: it stretches out and sleeps with little "z"s floating up. Click it to wake it.
 - **Close browser** (Windows): the cat jumps onto the top edge of the browser window in front, walks along it to the close button, meows and closes it, then walks back. It asks the browser to close the way its own X button does, so the browser can still ask about open tabs and brings them back next time. It never does this on its own: only from the menu, the tray, or at the start of a focus session if "Close the browser when focus starts" is ticked in the tray.
-- **Fetch folder**: the cat pulls your folder in next to it and opens it in Explorer. Pick the folder the first time (or with "Change folder…" in the tray), or drop any folder or file onto the cat to make that folder the one it fetches.
+- **Fetch my file**: like in the reel, the cat opens your work file (or folder) and pulls its window in from the right edge of the screen to the middle. Choose the file the first time (or with "Choose the file to fetch…" / "…or choose a folder…" in the tray), or drop any file or folder onto the cat. Programs and scripts are never opened. On macOS moving another app's window needs Accessibility permission (System Settings › Privacy & Security › Accessibility › Desk Cat); without it the file just opens.
+- **Walk** (menu or tray) sends the cat for a stroll right away.
+- `DESKCAT_DEMO=walk,fetch:/path/to/file` runs those actions on start and logs to stderr, for trying things without clicking.
 - While you focus, the kitten lies down and watches the timer. When the session ends it rolls over, a chime plays and it tells you to take a break.
 - Drag the cat to move it. The tray icon has the same timer options, plus pet, play, size, sound on/off, hide/show, "put back in the corner" and quit.
 - Meow and purr sounds are synthesized with Web Audio (the source videos are silent).

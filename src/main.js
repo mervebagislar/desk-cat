@@ -29,14 +29,17 @@ const STRINGS = {
     shh: "Şşş, odaklanıyoruz.",
     woke: "Mrrr… uyuyordum ama.",
     closeBrowser: "Tarayıcıyı kapat",
-    fetchFolder: "Klasörü getir",
+    fetchFolder: "Dosyamı getir",
+    walk: "Yürü",
+    fetching: "Hemen getiriyorum!",
+    pickFile: "Hangi dosyayı getireyim?",
+    needAx: "Pencereyi çekebilmem için: Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik'te Desk Cat'i aç.",
     noBrowser: "Açık bir tarayıcı göremedim.",
     closing: "Bunu kapatıyorum!",
     closed: "Kapattım. Hadi odaklan!",
-    pickFolder: "Hangi klasörü getireyim?",
     here: (n) => `Buyur: ${n}`,
     remember: (n) => `${n} klasörünü hatırlayacağım.`,
-    folderGone: "O klasörü bulamadım, yenisini seç.",
+    folderGone: "Onu bulamadım, yenisini seç.",
   },
   en: {
     title: "What shall we do?",
@@ -61,14 +64,17 @@ const STRINGS = {
     shh: "Shh, we're focusing.",
     woke: "Mrrr… I was napping.",
     closeBrowser: "Close browser",
-    fetchFolder: "Fetch folder",
+    fetchFolder: "Fetch my file",
+    walk: "Walk",
+    fetching: "Fetching it!",
+    pickFile: "Which file shall I fetch?",
+    needAx: "To pull the window I need: System Settings › Privacy & Security › Accessibility › Desk Cat on.",
     noBrowser: "I can't see an open browser.",
     closing: "I'm closing this!",
     closed: "Closed it. Now focus!",
-    pickFolder: "Which folder shall I fetch?",
     here: (n) => `Here you go: ${n}`,
     remember: (n) => `I'll remember ${n}.`,
-    folderGone: "I can't find that folder, pick a new one.",
+    folderGone: "I can't find it, pick a new one.",
   },
 };
 const lang = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
@@ -181,11 +187,11 @@ function idle(keepPose) {
   if (keepPose) show("sit");
   else {
     const r = Math.random();
-    if (current === "sit" && r < 0.35) show("rest");
-    else if (current === "sit" && r < 0.5) show("meow");
+    if (current === "sit" && r < 0.3) show("rest");
+    else if (current === "sit" && r < 0.42) show("meow");
     else if (current === "rest" && r < 0.5) show("sleep");
-    else if (current === "sit" && r < 0.65) show("sleep");
-    else if (current === "sit" && r < 0.85 && tauri) {
+    else if (current === "sit" && r < 0.52) show("sleep");
+    else if ((current === "sit" || current === "rest") && r < 0.85 && tauri) {
       stroll();
       return;
     } else show("sit");
@@ -384,13 +390,14 @@ function face(left) {
 }
 
 /** Walks `dx` physical px (negative = left). Resolves with how far it went. */
-async function walk(dx) {
+async function walk(dx, ms) {
   if (!tauri || !dx) return 0;
   face(dx < 0);
   show("walk");
   walking = true;
   try {
-    return await invoke("walk_by", { dx: Math.round(dx), ms: Math.round((Math.abs(dx) / walkSpeed()) * 1000) });
+    ms ??= (Math.abs(dx) / walkSpeed()) * 1000;
+    return await invoke("walk_by", { dx: Math.round(dx), ms: Math.round(ms) });
   } finally {
     walking = false;
   }
@@ -467,67 +474,83 @@ async function closeBrowser() {
   }
 }
 
-// ---------- fetch a folder ----------
-const folderName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+// ---------- fetch a file ----------
+// As in the reel: the cat opens your work file (or folder), and its window
+// slides in from the right edge of the screen while the cat walks backwards,
+// pulling it to the middle.
+const fileName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+const fetchPath = () => localStorage.getItem("fetch") || localStorage.getItem("folder");
 
-async function chooseFolder() {
+function remember(path) {
+  localStorage.setItem("fetch", path);
+  localStorage.removeItem("folder");
+  say(t("remember")(fileName(path)), 3500);
+}
+
+async function choose(kind) {
   if (!tauri) return null;
-  say(t("pickFolder"), 3000);
-  const path = await invoke("pick_folder");
-  if (path) localStorage.setItem("folder", path);
+  say(t("pickFile"), 3000);
+  const path = await invoke(kind === "folder" ? "pick_folder" : "pick_file");
+  if (path) remember(path);
   return path;
 }
 
-async function fetchFolder() {
+async function fetchFile() {
   hidePanel();
   if (busy) return;
   stopWalking();
-  const path = localStorage.getItem("folder") || (await chooseFolder());
+  const path = fetchPath() || (await choose("file"));
   if (!path) return;
   busy = true;
-  const f = document.getElementById("folder");
-  document.getElementById("folder-name").textContent = folderName(path);
-  // Start past the right edge, then slide in next to the cat's paws.
-  f.style.transition = "none";
-  f.classList.remove("hidden", "open", "wiggle");
-  f.style.left = `${window.innerWidth + 10}px`;
-  void f.offsetWidth;
-  f.style.transition = "";
-  const box = cat.getBoundingClientRect();
-  if (!session) show("meow");
-  meowSound();
-  f.style.left = `${Math.min(box.right + 4, window.innerWidth - 100)}px`;
-  await wait(1700);
-  f.classList.add("wiggle");
-  await wait(1000);
   try {
-    await invoke("open_folder", { path });
-    f.classList.add("open");
-    say(t("here")(folderName(path)), 3000);
-  } catch (_) {
-    localStorage.removeItem("folder");
-    say(t("folderGone"), 3500);
+    meowSound();
+    say(t("fetching"), 2500);
+    let res;
+    try {
+      res = await invoke("open_and_grab", { path });
+    } catch (_) {
+      localStorage.removeItem("fetch");
+      localStorage.removeItem("folder");
+      say(t("folderGone"), 3500);
+      return;
+    }
+    if (res && res.pull) {
+      const { fromX, toX, y, catX } = res.pull;
+      const dpr = window.devicePixelRatio || 1;
+      // Jump next to the window's left edge, then walk left, pulling it.
+      stageEl.classList.add("away");
+      await wait(260);
+      await invoke("place_cat", { x: catX - 60 * dpr });
+      face(true);
+      show("walk");
+      stageEl.classList.remove("away");
+      const dx = toX - fromX;
+      const ms = Math.min(4000, Math.max(1600, (Math.abs(dx) / walkSpeed()) * 1000));
+      await Promise.all([walk(dx, ms), invoke("slide_grabbed", { fromX, toX, y, ms: Math.round(ms) })]);
+      show("sit");
+      say(t("here")(fileName(path)), 3000);
+    } else if (res && res.needsPermission) {
+      say(t("needAx"), 9000);
+    } else {
+      say(t("here")(fileName(path)), 3000);
+    }
+  } finally {
+    busy = false;
   }
-  await wait(450);
-  f.classList.add("hidden");
-  f.classList.remove("open", "wiggle");
-  busy = false;
 }
 
-// Drop a folder (or a file) on the cat and it remembers that folder.
+// Drop a file or folder on the cat and it remembers it for "Fetch".
 tauri?.webview?.getCurrentWebview().onDragDropEvent(async ({ payload }) => {
   if (payload.type === "enter" || payload.type === "over") cat.classList.add("drop-target");
   else if (payload.type === "leave") cat.classList.remove("drop-target");
   else if (payload.type === "drop") {
     cat.classList.remove("drop-target");
     const dropped = payload.paths && payload.paths[0];
-    const dir = dropped ? await invoke("as_folder", { path: dropped }) : null;
-    if (!dir) return;
-    localStorage.setItem("folder", dir);
+    if (!dropped || !(await invoke("can_fetch", { path: dropped }))) return;
     meowSound();
     const p = headPoint();
     for (let i = 0; i < 5; i++) setTimeout(() => heart(p.x + Math.random() * 40 - 20, p.y + 10), i * 150);
-    say(t("remember")(folderName(dir)), 3500);
+    remember(dropped);
   }
 });
 
@@ -695,7 +718,11 @@ panel.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("click"
 $("act-pet").addEventListener("click", () => petFor(4500));
 $("act-play").addEventListener("click", playTime);
 $("act-browser").addEventListener("click", closeBrowser);
-$("act-folder").addEventListener("click", fetchFolder);
+$("act-folder").addEventListener("click", fetchFile);
+$("act-walk").addEventListener("click", () => {
+  hidePanel();
+  stroll();
+});
 $("pause").addEventListener("click", () => {
   togglePause();
   armPanelTimeout();
@@ -746,10 +773,15 @@ tauri?.event.listen("tray", ({ payload }) => {
   else if (payload === "pet") petFor(4500);
   else if (payload === "play") playTime();
   else if (payload === "close_browser") closeBrowser();
-  else if (payload === "fetch_folder") fetchFolder();
-  else if (payload === "change_folder") {
-    chooseFolder().then((p) => p && say(t("remember")(folderName(p)), 3000));
-  } else if (payload === "close_on_focus") {
+  else if (payload === "fetch_folder") fetchFile();
+  else if (payload === "walk") stroll();
+  // Only from DESKCAT_DEMO, for trying "fetch" with a given file.
+  else if (payload.startsWith("fetch:")) {
+    localStorage.setItem("fetch", payload.slice(6));
+    fetchFile();
+  }
+  else if (payload === "change_file") choose("file");
+  else if (payload === "change_folder") choose("folder"); else if (payload === "close_on_focus") {
     closeOnFocus = !closeOnFocus;
     localStorage.setItem("closeOnFocus", closeOnFocus ? "1" : "0");
     invoke("sync_tray", { closeOnFocus });
