@@ -38,7 +38,7 @@ const STRINGS = {
     walk: "Yürü",
     fetching: "Hemen getiriyorum!",
     pickFile: "Hangi dosyayı getireyim?",
-    needAx: "Pencereyi çekebilmem için: Sistem Ayarları › Gizlilik ve Güvenlik › Erişilebilirlik'te Desk Cat'i aç.",
+    needAx: "Pencereyi çekmek için izin lazım: Ayarlar › Gizlilik ve Güvenlik › Erişilebilirlik › Desk Cat. Açtıysan bir kez kapatıp aç.",
     noBrowser: "Açık bir tarayıcı göremedim.",
     closing: "Bunu kapatıyorum!",
     closed: "Kapattım. Hadi odaklan!",
@@ -749,10 +749,24 @@ timerEl.addEventListener("click", () => (panel.classList.contains("hidden") ? sh
 document.addEventListener("keydown", (e) => e.key === "Escape" && hidePanel());
 
 const bubble = $("bubble");
+// The window can hang past the screen edge when the cat walks there;
+// nudge the bubble back so all of it can be read.
+function keepOnScreen(el) {
+  el.style.left = "0px";
+  const r = el.getBoundingClientRect();
+  const sx = window.screenX - (screen.availLeft || 0);
+  const lo = Math.max(8, 8 - sx);
+  const hi = Math.min(innerWidth, (screen.availWidth || innerWidth) - sx) - 8;
+  let shift = 0;
+  if (r.right > hi) shift = hi - r.right;
+  if (r.left + shift < lo) shift = lo - r.left;
+  el.style.left = `${Math.round(shift)}px`;
+}
 let bubbleTimer = null;
 function say(text, ms = 4000) {
   bubble.textContent = text;
   bubble.classList.remove("hidden");
+  keepOnScreen(bubble);
   clearTimeout(bubbleTimer);
   bubbleTimer = setTimeout(hideBubble, ms);
 }
