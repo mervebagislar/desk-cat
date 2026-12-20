@@ -11,7 +11,14 @@
 
       <div id="panel" class="hidden" role="dialog" aria-label="Focus">
         <div id="panel-idle">
-          <p class="panel-title" data-i18n="title"></p>
+          <div class="panel-head">
+            <p class="panel-title" id="panel-title"></p>
+            <button id="name-edit" class="name-edit" type="button">✎</button>
+          </div>
+          <div id="name-row" class="row name-row hidden">
+            <input id="name-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" />
+            <button id="name-save" type="button"></button>
+          </div>
           <div class="row">
             <button id="act-pet" class="act"><span class="ico">♥</span><span data-i18n="pet"></span></button>
             <button id="act-play" class="act"><span class="ico">●</span><span data-i18n="play"></span></button>

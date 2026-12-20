@@ -363,3 +363,39 @@ label.minutes input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Panel title with the cat's name and a pencil to change it */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.panel-head .panel-title {
+  margin: 0;
+}
+button.name-edit {
+  padding: 0 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+button.name-edit:hover {
+  color: var(--text);
+}
+.name-row {
+  margin: 0 0 8px;
+}
+.name-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  outline: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}

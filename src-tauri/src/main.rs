@@ -64,8 +64,8 @@ struct Home(Mutex<Option<PhysicalPosition<i32>>>);
 struct CloseOnFocusItem(CheckMenuItem<Wry>);
 
 #[tauri::command]
-fn find_browser() -> Option<browser::Target> {
-    browser::find()
+fn find_browser(window: WebviewWindow) -> Option<browser::Target> {
+    browser::find(window.scale_factor().unwrap_or(1.0))
 }
 
 /// Moves the cat window so the cat sits on the browser window's top edge,
@@ -153,8 +153,12 @@ fn stop_walk(walk: tauri::State<'_, WalkGen>) {
 }
 
 #[tauri::command]
-fn close_browser(hwnd: isize) {
-    browser::close(hwnd);
+fn close_browser(window: WebviewWindow, target: browser::Target) -> bool {
+    let closed = browser::close(&target, window.scale_factor().unwrap_or(1.0));
+    if debug() {
+        eprintln!("[deskcat] close_browser {target:?} closed={closed}");
+    }
+    closed
 }
 
 /// Back to where the cat was before perching (or the taskbar corner).

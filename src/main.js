@@ -8,6 +8,11 @@ const invoke = (cmd, args) => (tauri ? tauri.core.invoke(cmd, args) : Promise.re
 const STRINGS = {
   tr: {
     title: "Ne yapalım?",
+    titleNamed: "ne yapalım?",
+    nameHint: "Kediye isim ver",
+    namePlaceholder: "Kedinin adı",
+    save: "Kaydet",
+    named: (n) => `Artık adım ${n}! Miyav!`,
     pet: "Sev",
     play: "Oyna",
     focusTitle: "Odaklan",
@@ -48,6 +53,11 @@ const STRINGS = {
   },
   en: {
     title: "What shall we do?",
+    titleNamed: "what shall we do?",
+    nameHint: "Name the cat",
+    namePlaceholder: "Cat's name",
+    save: "Save",
+    named: (n) => `My name is ${n} now! Meow!`,
     pet: "Pet",
     play: "Play",
     focusTitle: "Focus",
@@ -147,10 +157,14 @@ function applySize() {
 applySize();
 
 let current = null;
-function show(name) {
+function show(name, still = false) {
   const next = videos[name];
-  if (current === name && next.loop) return;
-  next.currentTime = 0;
+  if (current === name && next.loop && !still) {
+    if (next.paused) next.play().catch(() => {});
+    return;
+  }
+  // A still pose: one calm frame, held (the cat sits quietly while you focus).
+  next.currentTime = still ? 0.5 : 0;
   // Swap only once the new clip has a frame, so the cat never blinks out.
   const swap = () => {
     for (const v of Object.values(videos)) {
@@ -162,7 +176,11 @@ function show(name) {
     next.classList.add("on");
   };
   next.playbackRate = name === "sleep" ? 0.8 : 1;
-  next.play().then(swap, swap);
+  if (still) {
+    next.pause();
+    if (next.readyState >= 2) swap();
+    else next.addEventListener("seeked", swap, { once: true });
+  } else next.play().then(swap, swap);
   current = name;
   setZzz(name === "sleep");
 }
@@ -193,7 +211,7 @@ videos.play.addEventListener("ended", () => idle());
 // Lies down and curls up, then sleeps with its eyes shut.
 videos.settle.addEventListener("ended", () => current === "settle" && show("sleep"));
 const asleep = () => current === "sleep" || current === "settle";
-videos.meow.addEventListener("ended", () => (session ? show("watch") : idle(true)));
+videos.meow.addEventListener("ended", () => (session ? focusPose() : idle(true)));
 
 // Idle: sit most of the time, lie down now and then, meow once in a while.
 let idleTimer = null;
@@ -466,9 +484,10 @@ async function closeBrowser() {
     if (!session) show("meow");
     await wait(1600);
     hop();
-    await invoke("close_browser", { hwnd: target.hwnd });
+    const closed = await invoke("close_browser", { target });
     await wait(900);
-    say(t("closed"), 2500);
+    // macOS: pressing another app's close button needs Accessibility.
+    say(t(closed ? "closed" : "needAx"), closed ? 2500 : 9000);
     await wait(1400);
     stageEl.classList.add("away");
     await wait(260);
@@ -636,6 +655,8 @@ function playTime() {
 const $ = (id) => document.getElementById(id);
 const timerEl = $("timer");
 let session = null; // { kind: "focus"|"break", endAt, remaining, paused }
+// Focus: sits still, facing you. Break: lies down and rests.
+const focusPose = () => (session && session.kind === "break" ? show("rest") : show("sit", true));
 
 function start(spec) {
   stopWalking();
@@ -643,7 +664,7 @@ function start(spec) {
   const [kind, minutes] = spec.split(":");
   session = { kind, endAt: Date.now() + Number(minutes) * 60000, remaining: 0, paused: false };
   clearTimeout(idleTimer);
-  show(kind === "focus" ? "watch" : "rest");
+  focusPose();
   $("timer-label").textContent = t(kind);
   timerEl.classList.remove("hidden", "paused");
   $("pause").textContent = t("pause");
@@ -741,6 +762,46 @@ $("act-play").addEventListener("click", playTime);
 $("act-browser").addEventListener("click", closeBrowser);
 $("act-folder").addEventListener("click", () => fetchFile("file"));
 $("act-sleep").addEventListener("click", sleepNow);
+
+// The cat's name: shown at the top of the panel, set with the pencil.
+let catName = localStorage.getItem("catName") || "";
+function renderTitle() {
+  $("panel-title").textContent = catName ? `${catName}, ${t("titleNamed")}` : t("title");
+  document.title = catName || "Desk Cat";
+}
+renderTitle();
+$("name-edit").title = t("nameHint");
+$("name-input").placeholder = t("namePlaceholder");
+$("name-save").textContent = t("save");
+$("name-edit").addEventListener("click", () => {
+  const row = $("name-row");
+  row.classList.toggle("hidden");
+  if (!row.classList.contains("hidden")) {
+    $("name-input").value = catName;
+    $("name-input").focus();
+  }
+  armPanelTimeout();
+});
+function saveName() {
+  const name = $("name-input").value.trim().slice(0, 20);
+  catName = name;
+  if (name) localStorage.setItem("catName", name);
+  else localStorage.removeItem("catName");
+  renderTitle();
+  $("name-row").classList.add("hidden");
+  hidePanel();
+  if (name) {
+    meowSound();
+    say(t("named")(name), 3500);
+    if (!session) show("meow");
+  }
+}
+$("name-save").addEventListener("click", saveName);
+$("name-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") saveName();
+  if (e.key === "Escape") $("name-row").classList.add("hidden");
+});
+$("name-input").addEventListener("input", armPanelTimeout);
 $("act-walk").addEventListener("click", () => {
   hidePanel();
   stroll();
