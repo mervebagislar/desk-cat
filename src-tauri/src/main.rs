@@ -270,33 +270,57 @@ async fn open_and_grab(window: WebviewWindow, path: String) -> Result<Fetched, S
         .or_else(|| window.primary_monitor().ok().flatten())
         .map(|m| *m.work_area());
     let pull = tauri::async_runtime::spawn_blocking(move || {
-        let t0 = std::time::Instant::now();
-        let mut found = None;
-        while t0.elapsed() < Duration::from_secs(6) {
-            std::thread::sleep(Duration::from_millis(120));
-            if let Some(f) = grab::front() {
-                if Some(f) != before {
-                    found = Some(f);
-                    break;
-                }
-            }
-        }
-        // Let the window finish appearing before measuring it.
-        std::thread::sleep(Duration::from_millis(350));
-        let frame = found.and_then(grab::grab);
-        grab::forget_front();
-        if debug() {
-            eprintln!("[deskcat] open_and_grab found={found:?} frame={frame:?}");
-        }
-        let (frame, area) = (frame?, area?);
+        let area = area?;
         // macOS reports points; everything else here is physical px.
         let k = if cfg!(target_os = "macos") { scale } else { 1.0 };
-        let (w, wy) = (frame.w * k, frame.y * k);
         let ax = area.position.x as f64;
         let aw = area.size.width as f64;
         let ay = area.position.y as f64;
+        // Where a window of width `w` (physical px) waits at the screen edge.
+        let parked = |w: f64| (ax + aw - w * 0.22).max(ax + ((aw - w) / 2.0).max(0.0));
+
+        // Watch closely for the new window and push it to the edge the moment
+        // it shows up, so it is barely seen in the middle of the screen.
+        let t0 = std::time::Instant::now();
+        let mut found = None;
+        let mut frame = None;
+        while t0.elapsed() < Duration::from_secs(6) {
+            std::thread::sleep(Duration::from_millis(15));
+            match grab::front() {
+                Some(f) if Some(f) != before => {
+                    found = Some(f);
+                    if let Some(fr) = grab::grab(f) {
+                        grab::move_grabbed(parked(fr.w * k) / k, fr.y);
+                        frame = Some(fr);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        // The app may still place or resize its window as it finishes
+        // opening: keep it parked for a moment.
+        if let (Some(f), Some(_)) = (found, frame) {
+            let hold = std::time::Instant::now();
+            while hold.elapsed() < Duration::from_millis(500) {
+                std::thread::sleep(Duration::from_millis(25));
+                if let Some(fr) = grab::grab(f) {
+                    let x = parked(fr.w * k) / k;
+                    if (fr.x - x).abs() > 1.0 {
+                        grab::move_grabbed(x, fr.y);
+                    }
+                    frame = Some(fr);
+                }
+            }
+        }
+        grab::forget_front();
+        if debug() {
+            eprintln!("[deskcat] open_and_grab found={found:?} frame={frame:?} after {:?}", t0.elapsed());
+        }
+        let frame = frame?;
+        let (w, wy) = (frame.w * k, frame.y * k);
         let to_x = ax + ((aw - w) / 2.0).max(0.0);
-        let from_x = (ax + aw - w * 0.22).max(to_x);
+        let from_x = parked(w);
         let y = wy.max(ay);
         grab::move_grabbed(from_x / k, y / k);
         Some(Pull { from_x, to_x, y, cat_x: from_x })
