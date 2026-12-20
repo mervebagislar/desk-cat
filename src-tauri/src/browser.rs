@@ -232,16 +232,57 @@ mod imp {
 
     /// Presses the red close button of the browser window that matches the
     /// target's place and size, as a click on it would.
+    /// Notes what happened, in ~/Library/Logs/Desk Cat/desk-cat.log, so a
+    /// close that did nothing can be looked into.
+    fn log(msg: &str) {
+        use std::io::Write;
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let dir = std::path::Path::new(&home).join("Library/Logs/Desk Cat");
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("desk-cat.log")) {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let _ = writeln!(f, "{now} {msg}");
+        }
+    }
+
+    unsafe fn press_close(w: CFTypeRef, what: &str) -> bool {
+        let mut out: CFTypeRef = std::ptr::null();
+        let a = CFString::from_static_string("AXCloseButton");
+        let err = AXUIElementCopyAttributeValue(w, a.as_concrete_TypeRef(), &mut out);
+        if err != 0 || out.is_null() {
+            log(&format!("close: {what}: no close button (AX error {err})"));
+            return false;
+        }
+        let press = CFString::from_static_string("AXPress");
+        let err = AXUIElementPerformAction(out, press.as_concrete_TypeRef());
+        CFRelease(out);
+        log(&format!("close: {what}: pressed the close button (AX error {err})"));
+        err == 0
+    }
+
+    /// Presses the red close button of the browser window: the one whose
+    /// place and size are closest to the target's, else the app's front one.
     pub fn close(t: &Target, scale: f64) -> bool {
-        let pt = |v: i32| v as f64 / scale;
-        let mut pressed = false;
+        let want = [t.x, t.y, t.w, t.h].map(|v| v as f64 / scale);
+        log(&format!("close: pid {} target {:?} (points)", t.hwnd, want));
         unsafe {
             let app = AXUIElementCreateApplication(t.hwnd as i32);
             if app.is_null() {
+                log("close: no app element");
                 return false;
             }
-            if let Some(wins) = attr(app, "AXWindows") {
-                let wins: CFArray<CFType> = CFArray::wrap_under_create_rule(wins as CFArrayRef);
+            let mut pressed = false;
+            let mut out: CFTypeRef = std::ptr::null();
+            let a = CFString::from_static_string("AXWindows");
+            let err = AXUIElementCopyAttributeValue(app, a.as_concrete_TypeRef(), &mut out);
+            if err != 0 || out.is_null() {
+                log(&format!("close: cannot list windows (AX error {err}; -25211 = no Accessibility permission)"));
+            } else {
+                let wins: CFArray<CFType> = CFArray::wrap_under_create_rule(out as CFArrayRef);
+                let mut best: Option<(f64, CFTypeRef)> = None;
                 for w in wins.iter() {
                     let w = w.as_CFTypeRef();
                     let (Some(p), Some(s)) =
@@ -249,20 +290,30 @@ mod imp {
                     else {
                         continue;
                     };
-                    let near = |a: f64, b: f64| (a - b).abs() <= 3.0;
-                    if near(p.0, pt(t.x)) && near(p.1, pt(t.y)) && near(s.0, pt(t.w)) && near(s.1, pt(t.h)) {
-                        if let Some(button) = attr(w, "AXCloseButton") {
-                            let press = CFString::from_static_string("AXPress");
-                            pressed = AXUIElementPerformAction(button, press.as_concrete_TypeRef()) == 0;
-                            CFRelease(button);
+                    let off = (p.0 - want[0]).abs() + (p.1 - want[1]).abs() + (s.0 - want[2]).abs() + (s.1 - want[3]).abs();
+                    log(&format!("close: window at {:?} size {:?}, off by {off}", (p.0, p.1), (s.0, s.1)));
+                    if best.map_or(true, |(b, _)| off < b) {
+                        best = Some((off, w));
+                    }
+                }
+                if let Some((off, w)) = best.filter(|(off, _)| *off < 60.0) {
+                    pressed = press_close(w, &format!("closest window (off by {off})"));
+                }
+            }
+            if !pressed {
+                for name in ["AXFocusedWindow", "AXMainWindow"] {
+                    if let Some(w) = attr(app, name) {
+                        pressed = press_close(w, name);
+                        CFRelease(w);
+                        if pressed {
+                            break;
                         }
-                        break;
                     }
                 }
             }
             CFRelease(app);
+            pressed
         }
-        pressed
     }
 }
 
