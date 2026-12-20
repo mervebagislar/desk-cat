@@ -1,0 +1,15 @@
+{
+  "name": "desk-cat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A real kitten that sits on your taskbar and keeps you company while you focus.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "clips": "scripts/build-clips.sh",
+    "icons": "tauri icon assets/icon.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

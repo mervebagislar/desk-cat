@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Desk Cat</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div id="bubble" class="hidden"></div>
+
+      <div id="panel" class="hidden" role="dialog" aria-label="Focus">
+        <div id="panel-idle">
+          <p class="panel-title" data-i18n="title"></p>
+          <div class="row">
+            <button data-start="focus:25" data-i18n="f25"></button>
+            <button data-start="focus:50" data-i18n="f50"></button>
+            <button data-start="break:5" class="soft" data-i18n="b5"></button>
+          </div>
+        </div>
+        <div id="panel-running" class="hidden">
+          <div class="row">
+            <button id="pause" data-i18n="pause"></button>
+            <button id="stop" class="soft" data-i18n="stop"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="timer" class="hidden"><span id="timer-label"></span><span id="timer-time">25:00</span></div>
+
+      <div id="cat">
+        <video data-clip="sit" muted playsinline preload="auto"></video>
+        <video data-clip="rest" muted playsinline preload="auto"></video>
+        <video data-clip="watch" muted playsinline preload="auto"></video>
+        <video data-clip="play" muted playsinline preload="auto"></video>
+      </div>
+    </div>
+    <script src="main.js"></script>
+  </body>
+</html>

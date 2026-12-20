@@ -1,0 +1,43 @@
+# Desk Cat
+
+A real kitten that sits on your Windows taskbar and keeps you company while you focus.
+
+- Sits or lies down on the taskbar; clicks pass through everywhere except the cat.
+- Click the cat: start a 25 or 50 minute focus session, or a 5 minute break.
+- While you focus, the kitten lies down and watches the timer. When the session ends it rolls over, a chime plays and it tells you to take a break.
+- Drag the cat to move it. The tray icon has the same timer options, plus size, hide/show, "put back in the corner" and quit.
+- Turkish or English, following the system language.
+
+Built with [Tauri 2](https://tauri.app), which uses the system web view instead of bundling a browser, so the app stays small (the cat clips are about 5 MB).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/` | The page in the window: `index.html`, `style.css`, `main.js`, and the cat clips in `src/clips/` |
+| `src-tauri/` | Rust side: window placement, click-through, tray menu |
+| `assets/source/` | Original green-screen videos and their license (`SOURCES.md`) |
+| `scripts/build-clips.sh` | Turns the source videos into transparent loops (needs ffmpeg) |
+
+## Clips
+
+`scripts/build-clips.sh` keys out the green screen and writes two versions of each clip:
+
+- `.webm` (VP9 with alpha): what Windows plays (WebView2).
+- `.mov` (HEVC with alpha): what macOS plays (WKWebView), for local testing. Building these needs a Mac.
+
+To change which part of a video is used, edit the `CLIPS` table at the top of the script and run `npm run clips`.
+
+## Run and build
+
+```bash
+npm install
+npm run dev        # run locally (macOS or Windows)
+npm run build      # build installers for the OS you are on
+```
+
+Windows installers can also be built without a Windows PC: push this folder to GitHub and run the **Windows build** workflow (`.github/workflows/windows.yml`). The `.exe` and `.msi` appear as a downloadable artifact of the run.
+
+The installers are not code-signed, so Windows SmartScreen will warn on first install ("More info" → "Run anyway") until a signing certificate is added.
+
+Preview the page in any Chromium browser: serve `src/` and open `http://localhost:PORT/?webm`.

@@ -1,0 +1,134 @@
+:root {
+  --glass: rgba(24, 24, 28, 0.82);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --text: #f5f3ef;
+  --muted: rgba(245, 243, 239, 0.66);
+  --accent: #f2b35b;
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#cat {
+  position: relative;
+  cursor: grab;
+  line-height: 0;
+}
+#cat:active {
+  cursor: grabbing;
+}
+#cat video {
+  display: none;
+  pointer-events: none;
+}
+#cat video.on {
+  display: block;
+}
+
+/* Timer pill above the cat */
+#timer {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  color: var(--text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px);
+  cursor: pointer;
+}
+#timer-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+#timer-time {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+#timer.paused #timer-time {
+  opacity: 0.5;
+}
+
+/* Click panel */
+#panel {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  color: var(--text);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(14px);
+}
+.panel-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.row {
+  display: flex;
+  gap: 6px;
+}
+button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: none;
+  background: var(--accent);
+  color: #2a1d0b;
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(1.08);
+}
+button.soft {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+/* Speech bubble */
+#bubble {
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: #fffaf2;
+  color: #2a1d0b;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  animation: pop 0.25s ease-out;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
