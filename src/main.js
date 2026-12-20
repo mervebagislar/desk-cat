@@ -29,7 +29,12 @@ const STRINGS = {
     shh: "Şşş, odaklanıyoruz.",
     woke: "Mrrr… uyuyordum ama.",
     closeBrowser: "Tarayıcıyı kapat",
-    fetchFolder: "Dosyamı getir",
+    fetchFolder: "Dosya getir",
+    sleep: "Uyu",
+    sleepy: "Hıım… biraz kestireyim.",
+    min: "dk",
+    startFocus: "Başlat",
+    pickFolder: "Hangi klasörü getireyim?",
     walk: "Yürü",
     fetching: "Hemen getiriyorum!",
     pickFile: "Hangi dosyayı getireyim?",
@@ -64,7 +69,12 @@ const STRINGS = {
     shh: "Shh, we're focusing.",
     woke: "Mrrr… I was napping.",
     closeBrowser: "Close browser",
-    fetchFolder: "Fetch my file",
+    fetchFolder: "Fetch a file",
+    sleep: "Sleep",
+    sleepy: "Mmm… a little nap.",
+    min: "min",
+    startFocus: "Start",
+    pickFolder: "Which folder shall I fetch?",
     walk: "Walk",
     fetching: "Fetching it!",
     pickFile: "Which file shall I fetch?",
@@ -77,7 +87,8 @@ const STRINGS = {
     folderGone: "I can't find it, pick a new one.",
   },
 };
-const lang = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
+// Always Turkish; the English strings stay for later.
+const lang = "tr";
 const t = (key) => STRINGS[lang][key];
 const pick = (key) => {
   const list = t(key);
@@ -206,42 +217,18 @@ let soundOn = localStorage.getItem("sound") !== "off";
 let audio = null;
 const ctx = () => (audio ||= new AudioContext());
 
+// A real kitten's meow (cut from the AI walk video's sound), in three pitches.
+const meows = ["meow1", "meow2", "meow3"].map((n) => {
+  const a = new Audio(`sounds/${n}.m4a`);
+  a.preload = "auto";
+  return a;
+});
 function meowSound() {
   if (!soundOn) return;
-  try {
-    const ac = ctx();
-    const t0 = ac.currentTime;
-    const dur = 0.55 + Math.random() * 0.25;
-    const base = 620 + Math.random() * 180;
-    const osc = ac.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(base * 0.8, t0);
-    osc.frequency.linearRampToValueAtTime(base * 1.35, t0 + dur * 0.35);
-    osc.frequency.exponentialRampToValueAtTime(base * 0.7, t0 + dur);
-    // Two formants make the "mee-ow" vowel shape.
-    const f1 = ac.createBiquadFilter();
-    f1.type = "bandpass";
-    f1.Q.value = 6;
-    f1.frequency.setValueAtTime(900, t0);
-    f1.frequency.linearRampToValueAtTime(1500, t0 + dur * 0.4);
-    f1.frequency.linearRampToValueAtTime(800, t0 + dur);
-    const f2 = ac.createBiquadFilter();
-    f2.type = "bandpass";
-    f2.Q.value = 8;
-    f2.frequency.value = 2700;
-    const g = ac.createGain();
-    g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(0.5, t0 + 0.06);
-    g.gain.setValueAtTime(0.5, t0 + dur * 0.6);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    const mix = ac.createGain();
-    mix.gain.value = 0.35;
-    osc.connect(f1).connect(g);
-    osc.connect(f2).connect(g);
-    g.connect(mix).connect(ac.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.05);
-  } catch (_) {}
+  const a = meows[Math.floor(Math.random() * meows.length)];
+  a.currentTime = 0;
+  a.volume = 0.8;
+  a.play().catch(() => {});
 }
 
 let purrNodes = null;
@@ -377,6 +364,19 @@ function react() {
   else show("meow");
 }
 
+// ---------- nap on request ----------
+function sleepNow() {
+  hidePanel();
+  if (session) return;
+  stopWalking();
+  if (petting) petEnd();
+  clearTimeout(idleTimer);
+  show("sleep");
+  say(t("sleepy"), 2500);
+  // A proper nap: a couple of minutes, or until clicked.
+  idleTimer = setTimeout(() => idle(true), 120000 + Math.random() * 60000);
+}
+
 // ---------- walking ----------
 // The walk clip faces right; mirrored, it walks left. The window itself
 // slides while the clip plays, so the cat really goes somewhere.
@@ -479,27 +479,19 @@ async function closeBrowser() {
 // slides in from the right edge of the screen while the cat walks backwards,
 // pulling it to the middle.
 const fileName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
-const fetchPath = () => localStorage.getItem("fetch") || localStorage.getItem("folder");
-
-function remember(path) {
-  localStorage.setItem("fetch", path);
-  localStorage.removeItem("folder");
-  say(t("remember")(fileName(path)), 3500);
-}
 
 async function choose(kind) {
   if (!tauri) return null;
-  say(t("pickFile"), 3000);
-  const path = await invoke(kind === "folder" ? "pick_folder" : "pick_file");
-  if (path) remember(path);
-  return path;
+  say(t(kind === "folder" ? "pickFolder" : "pickFile"), 3000);
+  return invoke(kind === "folder" ? "pick_folder" : "pick_file");
 }
 
-async function fetchFile() {
+async function fetchFile(kind = "file", given) {
   hidePanel();
   if (busy) return;
   stopWalking();
-  const path = fetchPath() || (await choose("file"));
+  // Asks every time which file (or folder) to bring.
+  const path = given || (await choose(kind));
   if (!path) return;
   busy = true;
   try {
@@ -509,8 +501,6 @@ async function fetchFile() {
     try {
       res = await invoke("open_and_grab", { path });
     } catch (_) {
-      localStorage.removeItem("fetch");
-      localStorage.removeItem("folder");
       say(t("folderGone"), 3500);
       return;
     }
@@ -539,7 +529,7 @@ async function fetchFile() {
   }
 }
 
-// Drop a file or folder on the cat and it remembers it for "Fetch".
+// Drop a file or folder on the cat and it fetches that one.
 tauri?.webview?.getCurrentWebview().onDragDropEvent(async ({ payload }) => {
   if (payload.type === "enter" || payload.type === "over") cat.classList.add("drop-target");
   else if (payload.type === "leave") cat.classList.remove("drop-target");
@@ -550,7 +540,7 @@ tauri?.webview?.getCurrentWebview().onDragDropEvent(async ({ payload }) => {
     meowSound();
     const p = headPoint();
     for (let i = 0; i < 5; i++) setTimeout(() => heart(p.x + Math.random() * 40 - 20, p.y + 10), i * 150);
-    remember(dropped);
+    fetchFile("file", dropped);
   }
 });
 
@@ -603,7 +593,7 @@ function petEnd() {
 }
 function petFor(ms) {
   hidePanel();
-  petStart(true);
+  petStart(false);
   petKeepAlive(ms);
 }
 
@@ -687,6 +677,8 @@ function tick() {
     session = null;
     timerEl.classList.add("hidden");
     chime();
+    setTimeout(meowSound, 700);
+    setTimeout(meowSound, 1600);
     say(t(kind === "focus" ? "doneFocus" : "doneBreak"), 8000);
     show("play"); // celebrates once, then goes back to idle
     return;
@@ -715,10 +707,35 @@ function armPanelTimeout() {
 }
 panel.addEventListener("mousemove", armPanelTimeout);
 panel.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("click", () => start(b.dataset.start)));
+
+// Focus length: type it, or nudge it with − / + (5 min steps) or the wheel.
+const minutesEl = $("minutes");
+const clampMin = (v) => Math.min(240, Math.max(1, Math.round(Number(v) || 25)));
+minutesEl.value = clampMin(localStorage.getItem("focusMinutes") || 25);
+function setMinutes(v) {
+  minutesEl.value = clampMin(v);
+  localStorage.setItem("focusMinutes", minutesEl.value);
+}
+$("min-down").addEventListener("click", () => setMinutes(Math.ceil(minutesEl.value / 5) * 5 - 5 || 1));
+$("min-up").addEventListener("click", () => setMinutes(Math.floor(minutesEl.value / 5) * 5 + 5));
+minutesEl.addEventListener("change", () => setMinutes(minutesEl.value));
+minutesEl.addEventListener("input", armPanelTimeout);
+minutesEl.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  setMinutes(Number(minutesEl.value) + (e.deltaY < 0 ? 1 : -1));
+});
+minutesEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("start-focus").click();
+});
+$("start-focus").addEventListener("click", () => {
+  setMinutes(minutesEl.value);
+  start(`focus:${minutesEl.value}`);
+});
 $("act-pet").addEventListener("click", () => petFor(4500));
 $("act-play").addEventListener("click", playTime);
 $("act-browser").addEventListener("click", closeBrowser);
-$("act-folder").addEventListener("click", fetchFile);
+$("act-folder").addEventListener("click", () => fetchFile("file"));
+$("act-sleep").addEventListener("click", sleepNow);
 $("act-walk").addEventListener("click", () => {
   hidePanel();
   stroll();
@@ -776,12 +793,9 @@ tauri?.event.listen("tray", ({ payload }) => {
   else if (payload === "fetch_folder") fetchFile();
   else if (payload === "walk") stroll();
   // Only from DESKCAT_DEMO, for trying "fetch" with a given file.
-  else if (payload.startsWith("fetch:")) {
-    localStorage.setItem("fetch", payload.slice(6));
-    fetchFile();
-  }
-  else if (payload === "change_file") choose("file");
-  else if (payload === "change_folder") choose("folder"); else if (payload === "close_on_focus") {
+  else if (payload.startsWith("fetch:")) fetchFile("file", payload.slice(6));
+  else if (payload === "change_folder") fetchFile("folder");
+  else if (payload === "sleep") sleepNow(); else if (payload === "close_on_focus") {
     closeOnFocus = !closeOnFocus;
     localStorage.setItem("closeOnFocus", closeOnFocus ? "1" : "0");
     invoke("sync_tray", { closeOnFocus });

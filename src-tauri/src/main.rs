@@ -376,7 +376,8 @@ fn start_click_through(app: &AppHandle, win: WebviewWindow) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let tr = sys_lang_is_turkish();
+    // Always Turkish (the English labels stay for later).
+    let tr = true;
     let t = |tr_text: &'static str, en_text: &'static str| if tr { tr_text } else { en_text };
 
     let pet = MenuItem::with_id(app, "pet", t("Sev", "Pet"), true, None::<&str>)?;
@@ -384,9 +385,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let sound = MenuItem::with_id(app, "sound", t("Sesi aç / kapat", "Sound on / off"), true, None::<&str>)?;
     let close_browser = MenuItem::with_id(app, "close_browser", t("Tarayıcıyı kapat", "Close the browser"), true, None::<&str>)?;
     let walk = MenuItem::with_id(app, "walk", t("Yürü", "Walk"), true, None::<&str>)?;
-    let fetch_folder = MenuItem::with_id(app, "fetch_folder", t("Dosyamı getir", "Fetch my file"), true, None::<&str>)?;
-    let change_file = MenuItem::with_id(app, "change_file", t("Getirilecek dosyayı seç…", "Choose the file to fetch…"), true, None::<&str>)?;
-    let change_folder = MenuItem::with_id(app, "change_folder", t("…ya da klasörü seç…", "…or choose a folder…"), true, None::<&str>)?;
+    let sleep = MenuItem::with_id(app, "sleep", t("Uyu", "Sleep"), true, None::<&str>)?;
+    let fetch_folder = MenuItem::with_id(app, "fetch_folder", t("Dosya getir…", "Fetch a file…"), true, None::<&str>)?;
+    let change_folder = MenuItem::with_id(app, "change_folder", t("Klasör getir…", "Fetch a folder…"), true, None::<&str>)?;
     let close_on_focus = CheckMenuItem::with_id(
         app,
         "close_on_focus",
@@ -412,8 +413,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
-            &pet, &play, &walk, &close_browser, &fetch_folder, &sep()?, &focus25, &focus50, &break5, &stop, &sep()?,
-            &close_on_focus, &change_file, &change_folder, &size, &sound, &toggle, &home,
+            &pet, &play, &walk, &sleep, &sep()?, &close_browser, &fetch_folder, &change_folder, &sep()?, &focus25,
+            &focus50, &break5, &stop, &sep()?, &close_on_focus, &size, &sound, &toggle, &home,
             &sep()?, &quit,
         ],
     )?;
@@ -444,28 +445,6 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
     Ok(())
-}
-
-fn sys_lang_is_turkish() -> bool {
-    ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .filter_map(|k| std::env::var(k).ok())
-        .any(|v| v.to_lowercase().starts_with("tr"))
-        || cfg!(target_os = "windows") && windows_ui_is_turkish()
-}
-
-#[cfg(target_os = "windows")]
-fn windows_ui_is_turkish() -> bool {
-    extern "system" {
-        fn GetUserDefaultUILanguage() -> u16;
-    }
-    // Primary language id for Turkish is 0x1F.
-    unsafe { GetUserDefaultUILanguage() & 0x3FF == 0x1F }
-}
-
-#[cfg(not(target_os = "windows"))]
-fn windows_ui_is_turkish() -> bool {
-    false
 }
 
 fn main() {

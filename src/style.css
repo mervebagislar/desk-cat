@@ -323,3 +323,39 @@ button.act {
     transform: translate(26px, -60px) scale(1.2);
   }
 }
+
+/* Focus length: − [ 25 dk ] + */
+.focus-row {
+  align-items: center;
+}
+button.step {
+  min-width: 28px;
+  padding-left: 0;
+  padding-right: 0;
+}
+label.minutes {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 13px;
+}
+label.minutes input {
+  width: 3ch;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: right;
+  -moz-appearance: textfield;
+}
+label.minutes input::-webkit-outer-spin-button,
+label.minutes input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
