@@ -72,7 +72,7 @@ Kendi kendine de arada uzanır, miyavlar, gezinir ve uyuklar.
 |---|---|
 | `src/` | Penceredeki sayfa: `index.html`, `style.css`, `main.js`; kedi klipleri `src/clips/`, miyav sesleri `src/sounds/` |
 | `src-tauri/` | Rust tarafı: pencere yerleşimi, tıklamaların arkaya geçmesi, menü, tarayıcıyı bulup kapatma (`browser.rs`), pencere çekme (`grab.rs`) |
-| `assets/source/`, `assets/ai/` | Kaynak videolar ve lisansları (`assets/source/SOURCES.md`) |
+| `assets/source/`, `assets/ai/` | Kaynakların listesi ve lisansları (`assets/source/SOURCES.md`), yapay zekâyla üretilen videolar. Ham Pixabay videoları lisans gereği depoda yok; klipleri yeniden üretmek için `SOURCES.md`'deki bağlantılardan indir. |
 | `scripts/build-clips.sh` | Yeşil ekranı temizleyip şeffaf klipleri üretir (ffmpeg gerekir) |
 | `scripts/mac-install.sh` | Mac uygulamasını sabit bir sertifikayla imzalar, kurar ve `.dmg`'yi hazırlar |
 

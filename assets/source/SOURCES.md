@@ -10,6 +10,12 @@ All three clips: Pixabay, uploader BoVibol, Pixabay Content License (free commer
 
 Downloaded 2026-12-20. 1920x1080, 30 fps, green screen.
 
+**The raw videos are not in this repository.** The Pixabay license does not allow
+redistributing them unmodified, so only the processed clips in `src/clips/` are
+included. To rebuild the clips, download the three videos from the pages above
+and save them here under the file names in the table, then run
+`scripts/build-clips.sh`.
+
 ## AI-generated
 
 - `assets/ai/kitten-walk-ai.mp4`: the walk. Made on Higgsfield with Kling 4.5 Preview (image to video) from a frame of `kitten-sitting-117426.mp4` (`assets/ai/kedi-referans.png`). 3.942–5.442 s is used as the walk loop.

@@ -7,3 +7,7 @@ dist-mac/
 
 # Local signing certificate choice (see scripts/mac-install.sh)
 scripts/signing-identity.local
+
+# Raw Pixabay videos: not redistributed (Pixabay license). Download them from
+# the links in assets/source/SOURCES.md to rebuild the clips.
+assets/source/*.mp4
