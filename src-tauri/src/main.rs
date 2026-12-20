@@ -3,13 +3,17 @@
 // and its little panels.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browser;
+
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Deserialize;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, Wry, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
 
 /// Rectangles (CSS px, relative to the window) that should catch the mouse.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -48,6 +52,99 @@ fn place_on_taskbar(win: &WebviewWindow) {
     let x = area.position.x + area.size.width as i32 - size.width as i32 - margin;
     let y = area.position.y + area.size.height as i32 - size.height as i32;
     let _ = win.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Where the cat sat before it went off to a browser window.
+#[derive(Default)]
+struct Home(Mutex<Option<PhysicalPosition<i32>>>);
+
+/// The tray's "close the browser when a focus session starts" tick box.
+struct CloseOnFocusItem(CheckMenuItem<Wry>);
+
+#[tauri::command]
+fn find_browser() -> Option<browser::Target> {
+    browser::find()
+}
+
+/// Moves the cat window so the cat sits on the browser window's top edge,
+/// near its right side (where the close button is).
+#[tauri::command]
+fn perch_on(window: WebviewWindow, home: tauri::State<Home>, target: browser::Target) {
+    if let Ok(pos) = window.outer_position() {
+        home.0.lock().unwrap().get_or_insert(pos);
+    }
+    let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return };
+    let area_top = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.work_area().position.y)
+        .unwrap_or(0);
+    let px = |v: f64| (v * scale) as i32;
+    // Not enough room above a maximised window: sit on its tab bar instead.
+    let feet_y = if target.y - px(170.0) < area_top { target.y + px(44.0) } else { target.y + px(4.0) };
+    let cat_center_x = target.x + target.w - px(190.0);
+    let x = cat_center_x - size.width as i32 / 2;
+    let y = feet_y - size.height as i32;
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+#[tauri::command]
+fn close_browser(hwnd: isize) {
+    browser::close(hwnd);
+}
+
+/// Back to where the cat was before perching (or the taskbar corner).
+#[tauri::command]
+fn go_home(window: WebviewWindow, home: tauri::State<Home>) {
+    match home.0.lock().unwrap().take() {
+        Some(pos) => {
+            let _ = window.set_position(pos);
+        }
+        None => place_on_taskbar(&window),
+    }
+}
+
+#[tauri::command]
+async fn pick_folder(app: AppHandle) -> Option<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog().file().pick_folder(move |picked| {
+        let _ = tx.send(picked.map(|p| p.to_string()));
+    });
+    rx.recv().ok().flatten()
+}
+
+/// A dropped path as a folder: the folder itself, or a file's folder.
+#[tauri::command]
+fn as_folder(path: String) -> Option<String> {
+    let p = Path::new(&path);
+    if p.is_dir() {
+        Some(path)
+    } else {
+        p.parent().filter(|d| d.is_dir()).map(|d| d.to_string_lossy().into_owned())
+    }
+}
+
+/// Opens a folder in Explorer (Finder on macOS). Only folders, never files,
+/// so nothing gets run.
+#[tauri::command]
+fn open_folder(path: String) -> Result<(), String> {
+    if !Path::new(&path).is_dir() {
+        return Err("not a folder".into());
+    }
+    #[cfg(windows)]
+    let program = "explorer";
+    #[cfg(target_os = "macos")]
+    let program = "open";
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program).arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// The page owns the settings; it tells the tray what to show.
+#[tauri::command]
+fn sync_tray(item: tauri::State<CloseOnFocusItem>, close_on_focus: bool) {
+    let _ = item.0.set_checked(close_on_focus);
 }
 
 /// Polls the cursor and lets clicks through unless it is over a hit rect.
@@ -89,6 +186,18 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let pet = MenuItem::with_id(app, "pet", t("Sev", "Pet"), true, None::<&str>)?;
     let play = MenuItem::with_id(app, "play", t("Oyna", "Play"), true, None::<&str>)?;
     let sound = MenuItem::with_id(app, "sound", t("Sesi aç / kapat", "Sound on / off"), true, None::<&str>)?;
+    let close_browser = MenuItem::with_id(app, "close_browser", t("Tarayıcıyı kapat", "Close the browser"), true, None::<&str>)?;
+    let fetch_folder = MenuItem::with_id(app, "fetch_folder", t("Klasörü getir", "Fetch my folder"), true, None::<&str>)?;
+    let change_folder = MenuItem::with_id(app, "change_folder", t("Klasörü değiştir…", "Change folder…"), true, None::<&str>)?;
+    let close_on_focus = CheckMenuItem::with_id(
+        app,
+        "close_on_focus",
+        t("Odak başlarken tarayıcıyı kapat", "Close the browser when focus starts"),
+        true,
+        false,
+        None::<&str>,
+    )?;
+    app.manage(CloseOnFocusItem(close_on_focus.clone()));
     let focus25 =MenuItem::with_id(app, "focus:25", t("25 dk odaklan", "Focus 25 min"), true, None::<&str>)?;
     let focus50 = MenuItem::with_id(app, "focus:50", t("50 dk odaklan", "Focus 50 min"), true, None::<&str>)?;
     let break5 = MenuItem::with_id(app, "break:5", t("5 dk mola", "5 min break"), true, None::<&str>)?;
@@ -105,7 +214,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(
         app,
         &[
-            &pet, &play, &sep()?, &focus25, &focus50, &break5, &stop, &sep()?, &size, &sound, &toggle, &home,
+            &pet, &play, &close_browser, &fetch_folder, &sep()?, &focus25, &focus50, &break5, &stop, &sep()?,
+            &close_on_focus, &change_folder, &size, &sound, &toggle, &home,
             &sep()?, &quit,
         ],
     )?;
@@ -162,8 +272,21 @@ fn windows_ui_is_turkish() -> bool {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(HitRects::default())
-        .invoke_handler(tauri::generate_handler![set_hit_rects, snap_to_taskbar])
+        .manage(Home::default())
+        .invoke_handler(tauri::generate_handler![
+            set_hit_rects,
+            snap_to_taskbar,
+            find_browser,
+            perch_on,
+            close_browser,
+            go_home,
+            pick_folder,
+            as_folder,
+            open_folder,
+            sync_tray
+        ])
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);

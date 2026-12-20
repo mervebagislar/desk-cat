@@ -16,6 +16,10 @@
             <button id="act-pet" class="act"><span class="ico">♥</span><span data-i18n="pet"></span></button>
             <button id="act-play" class="act"><span class="ico">●</span><span data-i18n="play"></span></button>
           </div>
+          <div class="row">
+            <button id="act-browser" class="act"><span class="ico x">✕</span><span data-i18n="closeBrowser"></span></button>
+            <button id="act-folder" class="act"><span class="ico">📁</span><span data-i18n="fetchFolder"></span></button>
+          </div>
           <p class="panel-sub" data-i18n="focusTitle"></p>
           <div class="row">
             <button data-start="focus:25" data-i18n="f25"></button>
@@ -40,9 +44,11 @@
         <video data-clip="play" muted playsinline preload="auto"></video>
         <video data-clip="meow" muted playsinline preload="auto"></video>
         <video data-clip="pet" muted playsinline preload="auto"></video>
+        <video data-clip="sleep" muted playsinline preload="auto"></video>
         <div id="hand" class="hidden" aria-hidden="true">🖐</div>
       </div>
       <div id="fx" aria-hidden="true"></div>
+      <div id="folder" class="hidden" aria-hidden="true"><span class="folder-ico">📁</span><span id="folder-name"></span></div>
     </div>
     <script src="main.js"></script>
   </body>

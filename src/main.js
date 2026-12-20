@@ -27,6 +27,16 @@ const STRINGS = {
     purr: ["Mırrr...", "Mırr mırr ♥", "Bir daha!"],
     playing: ["Yakala beni!", "Hop!", "Oyun zamanı!"],
     shh: "Şşş, odaklanıyoruz.",
+    woke: "Mrrr… uyuyordum ama.",
+    closeBrowser: "Tarayıcıyı kapat",
+    fetchFolder: "Klasörü getir",
+    noBrowser: "Açık bir tarayıcı göremedim.",
+    closing: "Bunu kapatıyorum!",
+    closed: "Kapattım. Hadi odaklan!",
+    pickFolder: "Hangi klasörü getireyim?",
+    here: (n) => `Buyur: ${n}`,
+    remember: (n) => `${n} klasörünü hatırlayacağım.`,
+    folderGone: "O klasörü bulamadım, yenisini seç.",
   },
   en: {
     title: "What shall we do?",
@@ -49,6 +59,16 @@ const STRINGS = {
     purr: ["Purrr...", "Purr purr ♥", "Again!"],
     playing: ["Catch me!", "Boing!", "Playtime!"],
     shh: "Shh, we're focusing.",
+    woke: "Mrrr… I was napping.",
+    closeBrowser: "Close browser",
+    fetchFolder: "Fetch folder",
+    noBrowser: "I can't see an open browser.",
+    closing: "I'm closing this!",
+    closed: "Closed it. Now focus!",
+    pickFolder: "Which folder shall I fetch?",
+    here: (n) => `Here you go: ${n}`,
+    remember: (n) => `I'll remember ${n}.`,
+    folderGone: "I can't find that folder, pick a new one.",
   },
 };
 const lang = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
@@ -69,10 +89,17 @@ const CLIPS = {
   play: { w: 720, h: 230, loop: false },
   meow: { w: 440, h: 360, loop: false },
   pet: { w: 440, h: 360, loop: true },
+  sleep: { w: 720, h: 230, loop: true },
 };
 // Where the head is in each clip (fraction of width/height), for the petting hand.
 // Measured from the clips' alpha: head centre x, top of the head y.
-const HEAD = { sit: [0.264, 0.05], pet: [0.264, 0.05], meow: [0.264, 0.05], rest: [0.28, 0.05] };
+const HEAD = {
+  sit: [0.264, 0.05],
+  pet: [0.264, 0.05],
+  meow: [0.264, 0.05],
+  rest: [0.28, 0.05],
+  sleep: [0.78, 0.25],
+};
 const SIZES = { small: 0.32, medium: 0.42, large: 0.55 };
 // WebView2 (Windows) plays VP9 with alpha; WKWebView (macOS) needs HEVC with alpha.
 // ("?webm" forces WebM, for previewing the Windows look in a Chromium browser.)
@@ -113,8 +140,31 @@ function show(name) {
     }
     next.classList.add("on");
   };
+  next.playbackRate = name === "sleep" ? 0.35 : 1;
   next.play().then(swap, swap);
   current = name;
+  setZzz(name === "sleep");
+}
+
+// Little "z"s float up from the sleeping cat's head.
+let zzzTimer = null;
+function setZzz(on) {
+  clearInterval(zzzTimer);
+  zzzTimer = null;
+  if (!on) return;
+  const puff = () => {
+    const p = headPoint("sleep");
+    const z = document.createElement("span");
+    z.className = "zzz";
+    z.textContent = "z";
+    z.style.left = `${p.x}px`;
+    z.style.top = `${p.y - 6}px`;
+    z.style.fontSize = `${12 + Math.random() * 8}px`;
+    document.getElementById("fx").appendChild(z);
+    setTimeout(() => z.remove(), 2600);
+  };
+  puff();
+  zzzTimer = setInterval(puff, 1300);
 }
 
 // One-shot clips go back to idle when they end.
@@ -129,11 +179,15 @@ function idle(keepPose) {
   if (keepPose) show("sit");
   else {
     const r = Math.random();
-    if (current === "sit" && r < 0.4) show("rest");
-    else if (current === "sit" && r < 0.55) show("meow");
+    if (current === "sit" && r < 0.35) show("rest");
+    else if (current === "sit" && r < 0.5) show("meow");
+    else if (current === "rest" && r < 0.5) show("sleep");
+    else if (current === "sit" && r < 0.65) show("sleep");
     else show("sit");
   }
-  idleTimer = setTimeout(idle, 20000 + Math.random() * 25000);
+  // Naps last longer than the other poses.
+  const nap = current === "sleep" ? 30000 : 0;
+  idleTimer = setTimeout(idle, nap + 20000 + Math.random() * 25000);
 }
 
 // ---------- sounds (made with Web Audio, no files) ----------
@@ -284,23 +338,138 @@ function headPoint(clip = current) {
 // ---------- reactions ----------
 const cat = document.getElementById("cat");
 
+function hop() {
+  cat.classList.remove("hop");
+  void cat.offsetWidth;
+  cat.classList.add("hop");
+  setTimeout(() => cat.classList.remove("hop"), 500);
+}
+
 /** A click on the cat: it meows, or hops if lying down. */
 function react() {
   if (session) {
     say(t("shh"), 2500);
     return;
   }
+  if (current === "sleep") {
+    // Woken up: a sleepy word, then back to sitting.
+    say(t("woke"), 2500);
+    hop();
+    idle(true);
+    return;
+  }
   meowSound();
   say(pick("meows"), 2500);
-  if (current === "rest" || current === "play") {
-    cat.classList.remove("hop");
-    void cat.offsetWidth;
-    cat.classList.add("hop");
-    setTimeout(() => cat.classList.remove("hop"), 500);
-  } else {
-    show("meow");
+  if (current === "rest" || current === "play") hop();
+  else show("meow");
+}
+
+// ---------- close the browser ----------
+// Only when asked (menu, tray) or, if the user turned it on, when a focus
+// session starts. Closing goes through the window's own close, so the
+// browser can still ask about open tabs and will restore them.
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const stageEl = document.getElementById("stage");
+let busy = false;
+let closeOnFocus = localStorage.getItem("closeOnFocus") === "1";
+invoke("sync_tray", { closeOnFocus });
+
+async function closeBrowser() {
+  hidePanel();
+  if (busy) return;
+  const target = tauri ? await invoke("find_browser") : null;
+  if (!target) {
+    say(t("noBrowser"), 3000);
+    return;
+  }
+  busy = true;
+  try {
+    stageEl.classList.add("away");
+    await wait(260);
+    await invoke("perch_on", { target });
+    if (!session) show("sit");
+    stageEl.classList.remove("away");
+    await wait(350);
+    meowSound();
+    say(t("closing"), 2200);
+    if (!session) show("meow");
+    await wait(1600);
+    hop();
+    await invoke("close_browser", { hwnd: target.hwnd });
+    await wait(900);
+    say(t("closed"), 2500);
+    await wait(1400);
+    stageEl.classList.add("away");
+    await wait(260);
+  } finally {
+    await invoke("go_home");
+    stageEl.classList.remove("away");
+    busy = false;
   }
 }
+
+// ---------- fetch a folder ----------
+const folderName = (p) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+
+async function chooseFolder() {
+  if (!tauri) return null;
+  say(t("pickFolder"), 3000);
+  const path = await invoke("pick_folder");
+  if (path) localStorage.setItem("folder", path);
+  return path;
+}
+
+async function fetchFolder() {
+  hidePanel();
+  if (busy) return;
+  const path = localStorage.getItem("folder") || (await chooseFolder());
+  if (!path) return;
+  busy = true;
+  const f = document.getElementById("folder");
+  document.getElementById("folder-name").textContent = folderName(path);
+  // Start past the right edge, then slide in next to the cat's paws.
+  f.style.transition = "none";
+  f.classList.remove("hidden", "open", "wiggle");
+  f.style.left = `${window.innerWidth + 10}px`;
+  void f.offsetWidth;
+  f.style.transition = "";
+  const box = cat.getBoundingClientRect();
+  if (!session) show("meow");
+  meowSound();
+  f.style.left = `${Math.min(box.right + 4, window.innerWidth - 100)}px`;
+  await wait(1700);
+  f.classList.add("wiggle");
+  await wait(1000);
+  try {
+    await invoke("open_folder", { path });
+    f.classList.add("open");
+    say(t("here")(folderName(path)), 3000);
+  } catch (_) {
+    localStorage.removeItem("folder");
+    say(t("folderGone"), 3500);
+  }
+  await wait(450);
+  f.classList.add("hidden");
+  f.classList.remove("open", "wiggle");
+  busy = false;
+}
+
+// Drop a folder (or a file) on the cat and it remembers that folder.
+tauri?.webview?.getCurrentWebview().onDragDropEvent(async ({ payload }) => {
+  if (payload.type === "enter" || payload.type === "over") cat.classList.add("drop-target");
+  else if (payload.type === "leave") cat.classList.remove("drop-target");
+  else if (payload.type === "drop") {
+    cat.classList.remove("drop-target");
+    const dropped = payload.paths && payload.paths[0];
+    const dir = dropped ? await invoke("as_folder", { path: dropped }) : null;
+    if (!dir) return;
+    localStorage.setItem("folder", dir);
+    meowSound();
+    const p = headPoint();
+    for (let i = 0; i < 5; i++) setTimeout(() => heart(p.x + Math.random() * 40 - 20, p.y + 10), i * 150);
+    say(t("remember")(folderName(dir)), 3500);
+  }
+});
 
 // Petting: the "Sev" button runs a 4 s petting with a stroking hand; stroking
 // the cat with the mouse does the same for as long as you keep stroking.
@@ -357,7 +526,8 @@ function petFor(ms) {
 // Stroking with the mouse (button up, moving over the cat).
 let strokeDist = 0;
 let lastMove = null;
-cat.addEventListener("mousemove", (e) => {
+// Pointer events so a finger stroke on a touch screen pets the cat too.
+cat.addEventListener("pointermove", (e) => {
   if (down || session) return;
   if (lastMove) strokeDist += Math.abs(e.screenX - lastMove.x) + Math.abs(e.screenY - lastMove.y);
   lastMove = { x: e.screenX, y: e.screenY };
@@ -367,7 +537,7 @@ cat.addEventListener("mousemove", (e) => {
     if (Math.random() < 0.12) heart(e.clientX, e.clientY - 10);
   }
 });
-cat.addEventListener("mouseleave", () => {
+cat.addEventListener("pointerleave", () => {
   strokeDist = 0;
   lastMove = null;
 });
@@ -399,6 +569,7 @@ function start(spec) {
   hidePanel();
   hideBubble();
   tick();
+  if (kind === "focus" && closeOnFocus) closeBrowser();
 }
 
 function stop(message) {
@@ -460,6 +631,8 @@ panel.addEventListener("mousemove", armPanelTimeout);
 panel.querySelectorAll("[data-start]").forEach((b) => b.addEventListener("click", () => start(b.dataset.start)));
 $("act-pet").addEventListener("click", () => petFor(4500));
 $("act-play").addEventListener("click", playTime);
+$("act-browser").addEventListener("click", closeBrowser);
+$("act-folder").addEventListener("click", fetchFolder);
 $("pause").addEventListener("click", () => {
   togglePause();
   armPanelTimeout();
@@ -508,6 +681,15 @@ tauri?.event.listen("tray", ({ payload }) => {
   else if (payload === "stop") stop(t("stopped"));
   else if (payload === "pet") petFor(4500);
   else if (payload === "play") playTime();
+  else if (payload === "close_browser") closeBrowser();
+  else if (payload === "fetch_folder") fetchFolder();
+  else if (payload === "change_folder") {
+    chooseFolder().then((p) => p && say(t("remember")(folderName(p)), 3000));
+  } else if (payload === "close_on_focus") {
+    closeOnFocus = !closeOnFocus;
+    localStorage.setItem("closeOnFocus", closeOnFocus ? "1" : "0");
+    invoke("sync_tray", { closeOnFocus });
+  }
   else if (payload === "sound") {
     soundOn = !soundOn;
     localStorage.setItem("sound", soundOn ? "on" : "off");
