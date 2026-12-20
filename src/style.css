@@ -270,6 +270,10 @@ button.act .ico.x {
 }
 
 /* Drop a folder on the cat */
+video[data-clip="walk"] {
+  transform-origin: center;
+}
+
 #cat.drop-target video.on {
   filter: drop-shadow(0 0 10px rgba(242, 179, 91, 0.9));
 }

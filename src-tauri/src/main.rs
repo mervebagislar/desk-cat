@@ -6,7 +6,8 @@
 mod browser;
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -67,9 +68,10 @@ fn find_browser() -> Option<browser::Target> {
 }
 
 /// Moves the cat window so the cat sits on the browser window's top edge,
-/// near its right side (where the close button is).
+/// `from_right` logical px left of the window's right side (the close
+/// button is about 190 px in).
 #[tauri::command]
-fn perch_on(window: WebviewWindow, home: tauri::State<Home>, target: browser::Target) {
+fn perch_on(window: WebviewWindow, home: tauri::State<Home>, target: browser::Target, from_right: Option<f64>) {
     if let Ok(pos) = window.outer_position() {
         home.0.lock().unwrap().get_or_insert(pos);
     }
@@ -83,10 +85,64 @@ fn perch_on(window: WebviewWindow, home: tauri::State<Home>, target: browser::Ta
     let px = |v: f64| (v * scale) as i32;
     // Not enough room above a maximised window: sit on its tab bar instead.
     let feet_y = if target.y - px(170.0) < area_top { target.y + px(44.0) } else { target.y + px(4.0) };
-    let cat_center_x = target.x + target.w - px(190.0);
+    let cat_center_x = target.x + target.w - px(from_right.unwrap_or(190.0));
     let x = cat_center_x - size.width as i32 / 2;
     let y = feet_y - size.height as i32;
     let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Bumped to stop a walk in progress.
+#[derive(Default)]
+struct WalkGen(Arc<AtomicU64>);
+
+/// Slides the window `dx` physical px sideways over `ms`, as the cat walks.
+/// Stays on the screen: returns how far it actually went.
+#[tauri::command]
+async fn walk_by(window: WebviewWindow, walk: tauri::State<'_, WalkGen>, dx: i32, ms: u64) -> Result<i32, ()> {
+    let gen = walk.0.clone();
+    let me = gen.fetch_add(1, Ordering::SeqCst) + 1;
+    let (Ok(start), Ok(size)) = (window.outer_position(), window.outer_size()) else { return Ok(0) };
+    let monitor = window.current_monitor().ok().flatten().or_else(|| window.primary_monitor().ok().flatten());
+    let target = match monitor {
+        Some(m) => {
+            // Keep the cat (the middle of the window) on this screen.
+            let a = m.work_area();
+            let half = size.width as i32 / 2;
+            let margin = (60.0 * m.scale_factor()) as i32;
+            let lo = a.position.x - half + margin;
+            let hi = a.position.x + a.size.width as i32 - half - margin;
+            (start.x + dx).clamp(lo.min(start.x), hi.max(start.x))
+        }
+        None => start.x + dx,
+    };
+    let dist = target - start.x;
+    if dist == 0 {
+        return Ok(0);
+    }
+    let ms = ((ms as f64) * (dist.abs() as f64 / dx.abs().max(1) as f64)).max(1.0);
+    tauri::async_runtime::spawn_blocking(move || {
+        let t0 = std::time::Instant::now();
+        loop {
+            if gen.load(Ordering::SeqCst) != me {
+                break;
+            }
+            let t = (t0.elapsed().as_millis() as f64 / ms).min(1.0);
+            let x = start.x + (dist as f64 * t).round() as i32;
+            let _ = window.set_position(PhysicalPosition::new(x, start.y));
+            if t >= 1.0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+    })
+    .await
+    .map_err(|_| ())?;
+    Ok(dist)
+}
+
+#[tauri::command]
+fn stop_walk(walk: tauri::State<'_, WalkGen>) {
+    walk.0.fetch_add(1, Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -275,6 +331,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(HitRects::default())
         .manage(Home::default())
+        .manage(WalkGen::default())
         .invoke_handler(tauri::generate_handler![
             set_hit_rects,
             snap_to_taskbar,
@@ -285,6 +342,8 @@ fn main() {
             pick_folder,
             as_folder,
             open_folder,
+            walk_by,
+            stop_walk,
             sync_tray
         ])
         .setup(|app| {

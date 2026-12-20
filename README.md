@@ -7,8 +7,9 @@ A real kitten that sits on your Windows taskbar and keeps you company while you 
 - **Pet**: a hand strokes the kitten's head, it leans into it, purrs and hearts float up. Stroking the cat with the mouse does the same.
 - **Play**: the kitten rolls over on its back.
 - Focus: a 25 or 50 minute session, or a 5 minute break.
+- Strolls along the taskbar now and then, and turns round at the edge of the screen.
 - Naps now and then: it stretches out and sleeps with little "z"s floating up. Click it to wake it.
-- **Close browser** (Windows): the cat hops onto the top edge of the browser window in front, meows and closes it, then walks back. It asks the browser to close the way its own X button does, so the browser can still ask about open tabs and brings them back next time. It never does this on its own: only from the menu, the tray, or at the start of a focus session if "Close the browser when focus starts" is ticked in the tray.
+- **Close browser** (Windows): the cat jumps onto the top edge of the browser window in front, walks along it to the close button, meows and closes it, then walks back. It asks the browser to close the way its own X button does, so the browser can still ask about open tabs and brings them back next time. It never does this on its own: only from the menu, the tray, or at the start of a focus session if "Close the browser when focus starts" is ticked in the tray.
 - **Fetch folder**: the cat pulls your folder in next to it and opens it in Explorer. Pick the folder the first time (or with "Change folder…" in the tray), or drop any folder or file onto the cat to make that folder the one it fetches.
 - While you focus, the kitten lies down and watches the timer. When the session ends it rolls over, a chime plays and it tells you to take a break.
 - Drag the cat to move it. The tray icon has the same timer options, plus pet, play, size, sound on/off, hide/show, "put back in the corner" and quit.

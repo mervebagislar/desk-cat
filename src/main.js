@@ -90,6 +90,7 @@ const CLIPS = {
   meow: { w: 440, h: 360, loop: false },
   pet: { w: 440, h: 360, loop: true },
   sleep: { w: 720, h: 230, loop: true },
+  walk: { w: 640, h: 310, loop: true },
 };
 // Where the head is in each clip (fraction of width/height), for the petting hand.
 // Measured from the clips' alpha: head centre x, top of the head y.
@@ -99,6 +100,7 @@ const HEAD = {
   meow: [0.264, 0.05],
   rest: [0.28, 0.05],
   sleep: [0.78, 0.25],
+  walk: [0.88, 0.06],
 };
 const SIZES = { small: 0.32, medium: 0.42, large: 0.55 };
 // WebView2 (Windows) plays VP9 with alpha; WKWebView (macOS) needs HEVC with alpha.
@@ -183,7 +185,10 @@ function idle(keepPose) {
     else if (current === "sit" && r < 0.5) show("meow");
     else if (current === "rest" && r < 0.5) show("sleep");
     else if (current === "sit" && r < 0.65) show("sleep");
-    else show("sit");
+    else if (current === "sit" && r < 0.85 && tauri) {
+      stroll();
+      return;
+    } else show("sit");
   }
   // Naps last longer than the other poses.
   const nap = current === "sleep" ? 30000 : 0;
@@ -326,7 +331,8 @@ function heart(x, y) {
 // being swapped in is still hidden and would measure 0.
 function headPoint(clip = current) {
   const c = CLIPS[clip] || CLIPS.sit;
-  const [fxp, fyp] = HEAD[clip] || HEAD.sit;
+  let [fxp, fyp] = HEAD[clip] || HEAD.sit;
+  if (clip === "walk" && facingLeft) fxp = 1 - fxp;
   const box = cat.getBoundingClientRect();
   const w = c.w * scale;
   const h = c.h * scale;
@@ -351,6 +357,7 @@ function react() {
     say(t("shh"), 2500);
     return;
   }
+  if (walking) stopWalking();
   if (current === "sleep") {
     // Woken up: a sleepy word, then back to sitting.
     say(t("woke"), 2500);
@@ -362,6 +369,51 @@ function react() {
   say(pick("meows"), 2500);
   if (current === "rest" || current === "play") hop();
   else show("meow");
+}
+
+// ---------- walking ----------
+// The walk clip faces right; mirrored, it walks left. The window itself
+// slides while the clip plays, so the cat really goes somewhere.
+let facingLeft = false;
+let walking = false;
+const walkSpeed = () => 300 * scale * (window.devicePixelRatio || 1); // physical px per second
+
+function face(left) {
+  facingLeft = left;
+  videos.walk.style.transform = left ? "scaleX(-1)" : "";
+}
+
+/** Walks `dx` physical px (negative = left). Resolves with how far it went. */
+async function walk(dx) {
+  if (!tauri || !dx) return 0;
+  face(dx < 0);
+  show("walk");
+  walking = true;
+  try {
+    return await invoke("walk_by", { dx: Math.round(dx), ms: Math.round((Math.abs(dx) / walkSpeed()) * 1000) });
+  } finally {
+    walking = false;
+  }
+}
+
+function stopWalking() {
+  if (walking) invoke("stop_walk");
+}
+
+/** A little walk along the taskbar, then sit down again. */
+async function stroll() {
+  if (busy || walking) return;
+  const dpr = window.devicePixelRatio || 1;
+  const dist = (120 + Math.random() * 260) * dpr;
+  const dx = Math.random() < 0.5 ? -dist : dist;
+  try {
+    const went = await walk(dx);
+    // At the edge of the screen: turn round and go the other way.
+    if (walking === false && Math.abs(went) < Math.abs(dx) / 3 && !busy && !session && !petting) await walk(-dx);
+  } finally {
+    // Unless something else (closing the browser…) took over the cat.
+    if (!busy && current === "walk") idle(true);
+  }
 }
 
 // ---------- close the browser ----------
@@ -377,6 +429,7 @@ invoke("sync_tray", { closeOnFocus });
 async function closeBrowser() {
   hidePanel();
   if (busy) return;
+  stopWalking();
   const target = tauri ? await invoke("find_browser") : null;
   if (!target) {
     say(t("noBrowser"), 3000);
@@ -386,10 +439,16 @@ async function closeBrowser() {
   try {
     stageEl.classList.add("away");
     await wait(260);
-    await invoke("perch_on", { target });
-    if (!session) show("sit");
+    const dpr = window.devicePixelRatio || 1;
+    // Land a few steps left of the close button, then walk up to it.
+    const fromRight = Math.min(target.w / dpr - 120, 520);
+    await invoke("perch_on", { target, fromRight });
+    face(false);
+    show("walk");
     stageEl.classList.remove("away");
-    await wait(350);
+    await walk((fromRight - 190) * dpr);
+    show("sit");
+    await wait(300);
     meowSound();
     say(t("closing"), 2200);
     if (!session) show("meow");
@@ -422,6 +481,7 @@ async function chooseFolder() {
 async function fetchFolder() {
   hidePanel();
   if (busy) return;
+  stopWalking();
   const path = localStorage.getItem("folder") || (await chooseFolder());
   if (!path) return;
   busy = true;
@@ -480,6 +540,7 @@ const hand = document.getElementById("hand");
 
 function petStart(withHand) {
   if (session) return;
+  stopWalking();
   clearTimeout(idleTimer);
   clearTimeout(petEndTimer);
   if (!petting) {
@@ -545,6 +606,7 @@ setInterval(() => (strokeDist = Math.max(0, strokeDist - 80)), 250);
 
 function playTime() {
   hidePanel();
+  stopWalking();
   if (session) return;
   clearTimeout(idleTimer);
   meowSound();
@@ -558,6 +620,7 @@ const timerEl = $("timer");
 let session = null; // { kind: "focus"|"break", endAt, remaining, paused }
 
 function start(spec) {
+  stopWalking();
   if (petting) petEnd();
   const [kind, minutes] = spec.split(":");
   session = { kind, endAt: Date.now() + Number(minutes) * 60000, remaining: 0, paused: false };
@@ -664,6 +727,7 @@ window.addEventListener("mousemove", (e) => {
   if (Math.abs(e.screenX - down.x) + Math.abs(e.screenY - down.y) > 4) {
     down = null;
     hidePanel();
+    stopWalking();
     tauri?.window.getCurrentWindow().startDragging();
   }
 });

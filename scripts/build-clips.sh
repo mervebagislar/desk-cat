@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 KEY_SIM=0.13     # how close to the green a pixel must be to become transparent
 KEY_BLEND=0.06   # soft edge for fur
 
-# name | source file | key colour | start s | end s | crop w:h:x:y | mode (pingpong|once) | scale
+# name | source file | key colour | start s | end s | crop w:h:x:y | mode (pingpong|once) | scale | [similarity:blend]
 # Scales differ because the camera was closer in some clips; they keep the kitten one size on screen.
 CLIPS=(
   "sit|kitten-sitting-117426.mp4|0x00D82F|0.0|9.0|880:720:560:160|pingpong|0.5"
@@ -24,14 +24,20 @@ CLIPS=(
   "meow|kitten-sitting-117426.mp4|0x00D82F|5.95|7.15|880:720:560:160|once|0.5"
   "pet|kitten-sitting-117426.mp4|0x00D82F|5.05|5.6|880:720:560:160|pingpong|0.5"
   # Stretched out, face turned away, nearly still: played slowly it reads as a nap.
+  # AI-made from a frame of the sitting kitten (Higgsfield, Kling 4.5): a side-on walk.
+  # 3.942-5.442 s is two strides whose first and last frames match, so it loops forward.
+  # Its green is paler and tints the fur, so it needs a tighter key.
+  "walk|../ai/kitten-walk-ai.mp4|0x7DDA70|3.942|5.442|1280:620:328:310|once|0.5|0.07:0.04"
   "sleep|kitten-lying-lookup-117331.mp4|0x00DA30|6.8|7.05|1440:460:200:480|pingpong|0.5"
 )
 
 for spec in "${CLIPS[@]}"; do
-  IFS='|' read -r name file key ss to crop mode SCALE <<<"$spec"
+  IFS='|' read -r name file key ss to crop mode SCALE keyopt <<<"$spec"
+  sim=$KEY_SIM blend=$KEY_BLEND
+  if [ -n "${keyopt:-}" ]; then sim=${keyopt%%:*} blend=${keyopt##*:}; fi
   # ./build-clips.sh sleep  -> build only that clip
   if [ -n "${1:-}" ] && [ "$name" != "$1" ]; then continue; fi
-  base="trim=start=$ss:end=$to,setpts=PTS-STARTPTS,crop=$crop,chromakey=$key:$KEY_SIM:$KEY_BLEND,despill=type=green:mix=0.6:expand=0.1,scale=trunc(iw*$SCALE/2)*2:trunc(ih*$SCALE/2)*2:flags=lanczos,format=yuva420p"
+  base="trim=start=$ss:end=$to,setpts=PTS-STARTPTS,crop=$crop,format=yuv420p,chromakey=$key:$sim:$blend,despill=type=green:mix=0.6:expand=0.1,scale=trunc(iw*$SCALE/2)*2:trunc(ih*$SCALE/2)*2:flags=lanczos,format=yuva420p"
   if [ "$mode" = "pingpong" ]; then
     graph="[0:v]$base,split[f][r];[r]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[rv];[f][rv]concat=n=2:v=1:a=0[v]"
   else
