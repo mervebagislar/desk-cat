@@ -82,25 +82,36 @@ fn perch_on(
     from_right: Option<f64>,
     from_left: Option<f64>,
     pad: Option<f64>,
-) -> bool {
+    cat_h: Option<f64>,
+) -> i32 {
     if let Ok(pos) = window.outer_position() {
         home.0.lock().unwrap().get_or_insert(pos);
     }
-    let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return false };
-    let area_top = window
+    let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return 0 };
+    // Top of the screen the cat can stand on (macOS: it is lifted over the menu bar).
+    let screen_top = window
         .current_monitor()
         .ok()
         .flatten()
-        .map(|m| m.work_area().position.y)
+        .map(|m| if cfg!(target_os = "macos") { m.position().y } else { m.work_area().position.y })
         .unwrap_or(0);
     let px = |v: f64| (v * scale) as i32;
-    // macOS: the cat may stand up over the menu bar (lifted above it for the
-    // moment). Windows: no room above a maximised window, so the tab bar.
-    let on_bar = !cfg!(target_os = "macos") && target.y - px(170.0) < area_top;
     if cfg!(target_os = "macos") {
         set_level(&window, ABOVE_MENU_BAR);
     }
-    let feet_y = if on_bar { target.y + px(BAR_FEET) } else { target.y + px(1.0) };
+    // Room for the whole cat (and its bubble) above the browser's top edge?
+    let need = px(cat_h.unwrap_or(170.0));
+    // 0 = stands on the browser's top edge.
+    // 1 = no room above: stands on its tab bar, so the paw still reaches the button.
+    // 2 = full screen / a window at the very top: the cat stands lower, on the page,
+    //     so it is not pushed off the screen (the button is not in reach then).
+    let (feet_y, mode) = if target.y - need >= screen_top {
+        (target.y + px(1.0), 0)
+    } else if target.y + px(BAR_FEET) - need >= screen_top {
+        (target.y + px(BAR_FEET), 1)
+    } else {
+        (screen_top + need, 2)
+    };
     let cat_center_x = match from_left {
         Some(l) => target.x + px(l),
         None => target.x + target.w - px(from_right.unwrap_or(190.0)),
@@ -115,7 +126,7 @@ fn perch_on(
             eprintln!("[deskcat] perch_on asked y={y} (target y={}) got {:?}", target.y, w.outer_position());
         });
     }
-    on_bar
+    mode
 }
 
 /// macOS window levels: floating (always on top) and just above the menu bar.

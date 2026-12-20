@@ -110,28 +110,34 @@ document.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.
 // ---------- clips ----------
 // Native pixel sizes of the encoded clips (see scripts/build-clips.sh).
 const CLIPS = {
-  sit: { w: 440, h: 360, loop: true },
-  rest: { w: 544, h: 304, loop: true },
-  watch: { w: 620, h: 270, loop: true },
-  play: { w: 720, h: 230, loop: false },
-  meow: { w: 440, h: 360, loop: false },
-  pet: { w: 440, h: 360, loop: true },
+  sit: { w: 486, h: 288, loop: true },
+  sitdown: { w: 486, h: 288, loop: false }, // stops, turns and sits down like a cat
+  rest: { w: 486, h: 288, loop: true }, // lies like a loaf, eyes open, breathing
+  lie: { w: 486, h: 288, loop: false }, // sitting -> lying down
+  rise: { w: 486, h: 288, loop: false }, // lying -> sitting up
+  watch: { w: 486, h: 288, loop: true },
+  play: { w: 486, h: 288, loop: false }, // rears up and bats at a toy
+  groom: { w: 486, h: 288, loop: false }, // washes a paw
+  meow: { w: 486, h: 288, loop: false },
+  pet: { w: 486, h: 288, loop: true },
   settle: { w: 520, h: 380, loop: false },
   sleep: { w: 520, h: 380, loop: true },
-  walk: { w: 640, h: 310, loop: true },
+  walk: { w: 486, h: 288, loop: true },
 };
 // Where the head is in each clip (fraction of width/height), for the petting hand.
 // Measured from the clips' alpha: head centre x, top of the head y.
 const HEAD = {
-  sit: [0.264, 0.05],
-  pet: [0.264, 0.05],
-  meow: [0.264, 0.05],
-  rest: [0.28, 0.05],
-  settle: [0.31, 0.05],
-  sleep: [0.56, 0.6],
-  walk: [0.88, 0.06],
+  sit: [0.62, 0.05],
+  pet: [0.62, 0.05],
+  meow: [0.26, 0.62],
+  rest: [0.26, 0.62],
+  lie: [0.2, 0.15],
+  watch: [0.26, 0.62],
+  settle: [0.3, 0.1],
+  sleep: [0.27, 0.58],
+  walk: [0.84, 0.16],
 };
-const SIZES = { small: 0.32, medium: 0.42, large: 0.55 };
+const SIZES = { small: 0.4, medium: 0.52, large: 0.68 };
 // WebView2 (Windows) plays VP9 with alpha; WKWebView (macOS) needs HEVC with alpha.
 // ("?webm" forces WebM, for previewing the Windows look in a Chromium browser.)
 const ext = /Mac OS X|Macintosh/.test(navigator.userAgent) && !location.search.includes("webm") ? "mov" : "webm";
@@ -207,32 +213,62 @@ function setZzz(on) {
 }
 
 // One-shot clips go back to idle when they end.
+// After sitting poses it lies down again (like a cat settling), then rests.
 videos.play.addEventListener("ended", () => idle());
+videos.groom.addEventListener("ended", () => idle());
+videos.lie.addEventListener("ended", () => current === "lie" && (session ? focusPose() : show("rest")));
 // Lies down and curls up, then sleeps with its eyes shut.
 videos.settle.addEventListener("ended", () => current === "settle" && show("sleep"));
 const asleep = () => current === "sleep" || current === "settle";
-videos.meow.addEventListener("ended", () => (session ? focusPose() : idle(true)));
+const SITTING = ["sit", "sitdown", "groom", "play", "walk", "meow", "pet"];
 
-// Idle: sit most of the time, lie down now and then, meow once in a while.
+/** Goes to the resting pose: lies down from a sitting pose, or just rests. */
+function toRest() {
+  if (current === "rest" || current === "lie") return;
+  if (SITTING.includes(current)) show("lie");
+  else show("rest");
+}
+
+/** Sits up from the resting pose (resolves when done), so what comes next starts sitting. */
+function rise() {
+  if (current !== "rest") return Promise.resolve();
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    videos.rise.addEventListener("ended", finish, { once: true });
+    setTimeout(finish, 3500);
+    show("rise");
+  });
+}
+
+// Idle: lies like a loaf, eyes open, breathing. Now and then it sits up to wash a paw,
+// or dozes off. It does not wander off by itself: walking only when asked.
 let idleTimer = null;
 function idle(keepPose) {
   clearTimeout(idleTimer);
   if (session || petting) return;
-  if (keepPose) show("sit");
+  if (walking) {
+    // Never change pose while the window is still sliding along.
+    idleTimer = setTimeout(() => idle(keepPose), 2000);
+    return;
+  }
+  if (keepPose) toRest();
   else {
     const r = Math.random();
-    if (current === "sit" && r < 0.3) show("rest");
-    else if (current === "sit" && r < 0.42) show("meow");
-    else if (current === "rest" && r < 0.5) show("settle");
-    else if (current === "sit" && r < 0.52) show("settle");
-    else if ((current === "sit" || current === "rest") && r < 0.85 && tauri) {
-      stroll();
+    if (current === "rest" && r < 0.4) {
+      rise().then(() => !session && !petting && !busy && current === "rise" && show("groom")); // washes a paw
+    } else if (current === "rest" && r < 0.5) {
+      sleepNow(); // dozes off now and then, even if nobody asked
       return;
-    } else show("sit");
+    } else toRest();
   }
   // Naps last longer than the other poses.
   const nap = asleep() ? 30000 : 0;
-  idleTimer = setTimeout(idle, nap + 20000 + Math.random() * 25000);
+  idleTimer = setTimeout(idle, nap + 8000 + Math.random() * 10000);
 }
 
 // ---------- sounds (made with Web Audio, no files) ----------
@@ -348,7 +384,8 @@ function heart(x, y) {
 function headPoint(clip = current) {
   const c = CLIPS[clip] || CLIPS.sit;
   let [fxp, fyp] = HEAD[clip] || HEAD.sit;
-  if (clip === "walk" && facingLeft) fxp = 1 - fxp;
+  if (facingLeft && (clip === "walk" || FACING_POSES.includes(clip))) fxp = 1 - fxp;
+  if (LEFT_NATIVE.includes(clip) && !facingLeft) fxp = 1 - fxp;
   const box = cat.getBoundingClientRect();
   const w = c.w * scale;
   const h = c.h * scale;
@@ -383,18 +420,30 @@ function react() {
   }
   meowSound();
   say(pick("meows"), 2500);
-  if (current === "rest" || current === "play") hop();
+  if (current === "rest") {
+    // Gets up and looks around for a bit, then lies back down.
+    clearTimeout(idleTimer);
+    rise().then(() => {
+      if (session || petting || busy || current !== "rise") return;
+      show("sit");
+      idleTimer = setTimeout(() => idle(true), 5000 + Math.random() * 3000);
+    });
+  } else if (current === "play") hop();
   else show("meow");
 }
 
 // ---------- nap on request ----------
-function sleepNow() {
+async function sleepNow() {
   hidePanel();
   if (session) return;
   stopWalking();
   if (petting) petEnd();
   clearTimeout(idleTimer);
-  if (!asleep()) show("settle");
+  if (!asleep()) {
+    await rise(); // sits up first, then curls up for the nap
+    if (session) return;
+    show("settle");
+  }
   say(t("sleepy"), 2500);
   // A proper nap: a couple of minutes, or until clicked.
   idleTimer = setTimeout(() => idle(true), 120000 + Math.random() * 60000);
@@ -407,9 +456,16 @@ let facingLeft = false;
 let walking = false;
 const walkSpeed = () => 300 * scale * (window.devicePixelRatio || 1); // physical px per second
 
+const FACING_POSES = ["sitdown", "sit", "pet"]; // filmed facing the camera, follow the walk
+// Filmed facing left: mirrored when the cat faces right.
+const LEFT_NATIVE = ["rest", "lie", "rise", "groom", "watch", "meow", "settle", "sleep"];
 function face(left) {
   facingLeft = left;
   videos.walk.style.transform = left ? "scaleX(-1)" : "";
+  // The sitting poses follow the walk, or the cat would flip round when it sits down.
+  for (const n of FACING_POSES) videos[n].style.transform = left ? "scaleX(-1)" : "";
+  // The sleeping clips were filmed facing left: mirror them when the cat faces right.
+  for (const n of LEFT_NATIVE) videos[n].style.transform = left ? "" : "scaleX(-1)";
 }
 
 /** Walks `dx` physical px (negative = left). Resolves with how far it went. */
@@ -426,6 +482,8 @@ async function walk(dx, ms) {
   }
 }
 
+face(false); // sets the mirroring of the clips to match
+
 function stopWalking() {
   if (walking) invoke("stop_walk");
 }
@@ -433,8 +491,10 @@ function stopWalking() {
 /** A little walk along the taskbar, then sit down again. */
 async function stroll() {
   if (busy || walking) return;
+  await rise(); // lying -> sits up before it walks
+  if (busy || walking || session) return;
   const dpr = window.devicePixelRatio || 1;
-  const dist = (120 + Math.random() * 260) * dpr;
+  const dist = (320 + Math.random() * 380) * dpr; // a proper walk, not a shuffle
   const dx = Math.random() < 0.5 ? -dist : dist;
   try {
     const went = await walk(dx);
@@ -442,7 +502,10 @@ async function stroll() {
     if (walking === false && Math.abs(went) < Math.abs(dx) / 3 && !busy && !session && !petting) await walk(-dx);
   } finally {
     // Unless something else (closing the browser…) took over the cat.
-    if (!busy && current === "walk") idle(true);
+    if (!busy && current === "walk") {
+      if (session || petting) idle(true);
+      else show("lie"); // lies down like a cat; "ended" hands over to the resting pose
+    }
   }
 }
 
@@ -494,15 +557,19 @@ async function closeBrowser(dry = false) {
     // The sitting cat's head (and paw) is left of its middle; on macOS it
     // sits just right of the red button with its paw on it. On Windows the
     // X is in the right corner, so the cat sits just left of it.
-    const headOff = (0.5 - HEAD.sit[0]) * CLIPS.sit.w * scale;
+    // (On macOS the cat faces left, so the sitting pose is mirrored.)
+    const headFrac = isMac ? 1 - HEAD.sit[0] : HEAD.sit[0];
+    const headOff = (0.5 - headFrac) * CLIPS.sit.w * scale;
     const stand = isMac ? CLOSE_BTN.side + headOff : Math.max(CLOSE_BTN.side + 48, 70);
     // Land a few steps away on the tab bar, then walk up to the button.
     const start = Math.min(winW - 120, 520);
     stageEl.classList.add("perched");
-    const onBar = await invoke(
+    const catH = CLIPS.sit.h * scale + 40; // the cat and its bubble
+    const mode = await invoke(
       "perch_on",
-      isMac ? { target, fromLeft: start, pad: PERCH_PAD } : { target, fromRight: start, pad: PERCH_PAD },
+      isMac ? { target, fromLeft: start, pad: PERCH_PAD, catH } : { target, fromRight: start, pad: PERCH_PAD, catH },
     );
+    const onBar = mode === 1; // 2 = full screen: no button in reach
     face(isMac);
     show("walk");
     stageEl.classList.remove("away");
@@ -513,12 +580,11 @@ async function closeBrowser(dry = false) {
     await wait(300);
     meowSound();
     say(t("closing"), 2200);
-    show("meow");
     await wait(1400);
     // Paw on the button.
     const bx = innerWidth / 2 + (isMac ? CLOSE_BTN.side - at : at - CLOSE_BTN.side);
     const feet = innerHeight - PERCH_PAD;
-    tapFx(bx, onBar ? feet - (BAR_FEET - CLOSE_BTN.top) : feet + CLOSE_BTN.top);
+    if (mode !== 2) tapFx(bx, onBar ? feet - (BAR_FEET - CLOSE_BTN.top) : feet + CLOSE_BTN.top);
     hop();
     await wait(150);
     const closed = dry || (await invoke("close_browser", { target }));
@@ -621,7 +687,8 @@ function petStart(withHand) {
   clearTimeout(petEndTimer);
   if (!petting) {
     petting = true;
-    show("pet");
+    // Stands up (sits up) first, like before, then sits to be stroked.
+    rise().then(() => petting && show("pet"));
     purrStart();
     cat.classList.add("petting");
     heartTimer = setInterval(() => {
@@ -680,14 +747,15 @@ cat.addEventListener("pointerleave", () => {
 });
 setInterval(() => (strokeDist = Math.max(0, strokeDist - 80)), 250);
 
-function playTime() {
+async function playTime() {
   hidePanel();
   stopWalking();
   if (session) return;
   clearTimeout(idleTimer);
   meowSound();
   say(pick("playing"), 2500);
-  show("play");
+  await rise();
+  if (!session) show("play");
 }
 
 // ---------- timer ----------
@@ -695,7 +763,7 @@ const $ = (id) => document.getElementById(id);
 const timerEl = $("timer");
 let session = null; // { kind: "focus"|"break", endAt, remaining, paused }
 // Focus: sits still, facing you. Break: lies down and rests.
-const focusPose = () => (session && session.kind === "break" ? show("rest") : show("sit", true));
+const focusPose = () => (session && session.kind === "break" ? show("rest") : show("rest", true));
 
 function start(spec) {
   stopWalking();

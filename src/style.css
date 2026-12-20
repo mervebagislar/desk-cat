@@ -427,3 +427,15 @@ button.name-edit:hover {
 #stage.perched {
   padding-bottom: 34px;
 }
+
+/* The play clip is framed wider (the cat rears up and pounces), so it is scaled up to match. */
+#cat video[data-clip="play"] {
+  transform-origin: 50% 100%;
+  transform: scale(1.12);
+}
+
+/* The walk footage fills its frame; scale it so the cat is not bigger than when it sits. */
+#cat video[data-clip="walk"] {
+  scale: 0.78;
+  transform-origin: 50% 100%;
+}
