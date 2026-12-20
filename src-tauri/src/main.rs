@@ -68,11 +68,19 @@ fn find_browser(window: WebviewWindow) -> Option<browser::Target> {
     browser::find(window.scale_factor().unwrap_or(1.0))
 }
 
-/// Moves the cat window so the cat sits on the browser window's top edge,
-/// `from_right` logical px left of the window's right side (the close
-/// button is about 190 px in).
+/// Moves the cat window so the cat stands on the browser window: on its top
+/// edge, or (`on_bar`, or no room above) down on its tab bar, next to the
+/// window buttons. The cat's middle goes `from_left` logical px in from the
+/// window's left side, else `from_right` px in from its right side.
 #[tauri::command]
-fn perch_on(window: WebviewWindow, home: tauri::State<Home>, target: browser::Target, from_right: Option<f64>) {
+fn perch_on(
+    window: WebviewWindow,
+    home: tauri::State<Home>,
+    target: browser::Target,
+    from_right: Option<f64>,
+    from_left: Option<f64>,
+    on_bar: Option<bool>,
+) {
     if let Ok(pos) = window.outer_position() {
         home.0.lock().unwrap().get_or_insert(pos);
     }
@@ -85,12 +93,23 @@ fn perch_on(window: WebviewWindow, home: tauri::State<Home>, target: browser::Ta
         .unwrap_or(0);
     let px = |v: f64| (v * scale) as i32;
     // Not enough room above a maximised window: sit on its tab bar instead.
-    let feet_y = if target.y - px(170.0) < area_top { target.y + px(44.0) } else { target.y + px(4.0) };
-    let cat_center_x = target.x + target.w - px(from_right.unwrap_or(190.0));
+    let feet_y = if on_bar.unwrap_or(false) || target.y - px(170.0) < area_top {
+        target.y + px(BAR_FEET)
+    } else {
+        target.y + px(4.0)
+    };
+    let cat_center_x = match from_left {
+        Some(l) => target.x + px(l),
+        None => target.x + target.w - px(from_right.unwrap_or(190.0)),
+    };
     let x = cat_center_x - size.width as i32 / 2;
     let y = feet_y - size.height as i32;
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
+
+/// How far below a browser window's top edge the cat stands on its tab bar
+/// (logical px). The page uses the same number to find the close button.
+const BAR_FEET: f64 = 36.0;
 
 /// Bumped to stop a walk in progress.
 #[derive(Default)]

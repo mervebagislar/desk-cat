@@ -456,6 +456,22 @@ let busy = false;
 let closeOnFocus = localStorage.getItem("closeOnFocus") === "1";
 invoke("sync_tray", { closeOnFocus });
 
+// Where the window's close button is, in logical px from the window's top
+// edge and its left (macOS: the red one) or right (Windows: the X) side.
+const isMac = /Mac OS X|Macintosh/.test(navigator.userAgent);
+const CLOSE_BTN = isMac ? { side: 20, top: 18 } : { side: 23, top: 16 };
+const BAR_FEET = 36; // same as in main.rs
+
+// A little ring where the paw presses.
+function tapFx(x, y) {
+  const r = document.createElement("span");
+  r.className = "tap";
+  r.style.left = `${x}px`;
+  r.style.top = `${y}px`;
+  document.getElementById("fx").appendChild(r);
+  setTimeout(() => r.remove(), 700);
+}
+
 async function closeBrowser() {
   hidePanel();
   if (busy) return;
@@ -470,20 +486,30 @@ async function closeBrowser() {
     stageEl.classList.add("away");
     await wait(260);
     const dpr = window.devicePixelRatio || 1;
-    // Land a few steps left of the close button, then walk up to it.
-    const fromRight = Math.min(target.w / dpr - 120, 520);
-    await invoke("perch_on", { target, fromRight });
-    face(false);
+    const winW = target.w / dpr;
+    // The sitting cat's head (and paw) is left of its middle; on macOS it
+    // sits just right of the red button with its paw on it. On Windows the
+    // X is in the right corner, so the cat sits just left of it.
+    const headOff = (0.5 - HEAD.sit[0]) * CLIPS.sit.w * scale;
+    const stand = isMac ? CLOSE_BTN.side + headOff : Math.max(CLOSE_BTN.side + 48, 70);
+    // Land a few steps away on the tab bar, then walk up to the button.
+    const start = Math.min(winW - 120, 520);
+    await invoke("perch_on", isMac ? { target, fromLeft: start, onBar: true } : { target, fromRight: start, onBar: true });
+    face(isMac);
     show("walk");
     stageEl.classList.remove("away");
-    await walk((fromRight - 190) * dpr);
+    await walk((isMac ? -(start - stand) : start - stand) * dpr);
     show("sit");
     await wait(300);
     meowSound();
     say(t("closing"), 2200);
-    if (!session) show("meow");
-    await wait(1600);
+    show("meow");
+    await wait(1400);
+    // Paw on the button.
+    const bx = innerWidth / 2 + (isMac ? CLOSE_BTN.side - stand : stand - CLOSE_BTN.side);
+    tapFx(bx, innerHeight - (BAR_FEET - CLOSE_BTN.top));
     hop();
+    await wait(150);
     const closed = await invoke("close_browser", { target });
     await wait(900);
     // macOS: pressing another app's close button needs Accessibility.
@@ -495,6 +521,8 @@ async function closeBrowser() {
     await invoke("go_home");
     stageEl.classList.remove("away");
     busy = false;
+    if (session) focusPose();
+    else idle(true);
   }
 }
 
