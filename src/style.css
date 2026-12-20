@@ -122,6 +122,106 @@ button.soft {
   animation: pop 0.25s ease-out;
 }
 
+.panel-sub {
+  margin: 10px 0 6px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+.row + .row {
+  margin-top: 6px;
+}
+button.act {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  padding: 9px 12px;
+}
+button.act .ico {
+  color: #ff8fa3;
+  font-size: 14px;
+}
+#act-play .ico {
+  color: var(--accent);
+}
+
+/* Petting: a hand that strokes the cat's head */
+#cat.petting {
+  cursor: pointer;
+}
+#hand {
+  position: absolute;
+  font-size: 34px;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.3));
+  animation: stroke 0.9s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes stroke {
+  0%,
+  100% {
+    transform: translate(-14px, 0) rotate(-12deg);
+  }
+  50% {
+    transform: translate(16px, 6px) rotate(8deg);
+  }
+}
+
+/* Little hop when the cat is clicked while lying down */
+#cat.hop {
+  animation: hop 0.45s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+@keyframes hop {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  25% {
+    transform: translateY(0) scale(1.06, 0.92);
+  }
+  55% {
+    transform: translateY(-18px) scale(0.96, 1.05);
+  }
+  85% {
+    transform: translateY(0) scale(1.04, 0.95);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+/* Floating hearts */
+#fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.heart {
+  position: absolute;
+  color: #ff6b8b;
+  font-size: 18px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: float 1.4s ease-out forwards;
+}
+@keyframes float {
+  from {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), -70px) scale(1.1);
+    opacity: 0;
+  }
+}
+
 .hidden {
   display: none !important;
 }

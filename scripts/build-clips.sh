@@ -20,6 +20,9 @@ CLIPS=(
   "watch|kitten-lying-lookup-117331.mp4|0x00DA30|2.84|4.84|1240:540:240:400|pingpong|0.5"
   "play|kitten-lying-lookup-117331.mp4|0x00DA30|5.0|8.5|1440:460:200:480|once|0.5"
   "rest|kitten-lying-116190.mp4|0x00DC48|0.0|1.27|1360:760:300:290|pingpong|0.4"
+  # Same crop as "sit" so switching between them does not jump.
+  "meow|kitten-sitting-117426.mp4|0x00D82F|5.95|7.15|880:720:560:160|once|0.5"
+  "pet|kitten-sitting-117426.mp4|0x00D82F|5.05|5.6|880:720:560:160|pingpong|0.5"
 )
 
 for spec in "${CLIPS[@]}"; do

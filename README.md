@@ -2,10 +2,14 @@
 
 A real kitten that sits on your Windows taskbar and keeps you company while you focus.
 
-- Sits or lies down on the taskbar; clicks pass through everywhere except the cat.
-- Click the cat: start a 25 or 50 minute focus session, or a 5 minute break.
+- Sits or lies down on the taskbar and meows now and then; clicks pass through everywhere except the cat.
+- Click the cat: it meows (or hops, if lying down) and a menu opens with **Pet**, **Play** and the focus timer.
+- **Pet**: a hand strokes the kitten's head, it leans into it, purrs and hearts float up. Stroking the cat with the mouse does the same.
+- **Play**: the kitten rolls over on its back.
+- Focus: a 25 or 50 minute session, or a 5 minute break.
 - While you focus, the kitten lies down and watches the timer. When the session ends it rolls over, a chime plays and it tells you to take a break.
-- Drag the cat to move it. The tray icon has the same timer options, plus size, hide/show, "put back in the corner" and quit.
+- Drag the cat to move it. The tray icon has the same timer options, plus pet, play, size, sound on/off, hide/show, "put back in the corner" and quit.
+- Meow and purr sounds are synthesized with Web Audio (the source videos are silent).
 - Turkish or English, following the system language.
 
 Built with [Tauri 2](https://tauri.app), which uses the system web view instead of bundling a browser, so the app stays small (the cat clips are about 5 MB).

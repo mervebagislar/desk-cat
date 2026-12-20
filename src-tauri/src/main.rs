@@ -86,7 +86,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let tr = sys_lang_is_turkish();
     let t = |tr_text: &'static str, en_text: &'static str| if tr { tr_text } else { en_text };
 
-    let focus25 = MenuItem::with_id(app, "focus:25", t("25 dk odaklan", "Focus 25 min"), true, None::<&str>)?;
+    let pet = MenuItem::with_id(app, "pet", t("Sev", "Pet"), true, None::<&str>)?;
+    let play = MenuItem::with_id(app, "play", t("Oyna", "Play"), true, None::<&str>)?;
+    let sound = MenuItem::with_id(app, "sound", t("Sesi aç / kapat", "Sound on / off"), true, None::<&str>)?;
+    let focus25 =MenuItem::with_id(app, "focus:25", t("25 dk odaklan", "Focus 25 min"), true, None::<&str>)?;
     let focus50 = MenuItem::with_id(app, "focus:50", t("50 dk odaklan", "Focus 50 min"), true, None::<&str>)?;
     let break5 = MenuItem::with_id(app, "break:5", t("5 dk mola", "5 min break"), true, None::<&str>)?;
     let stop = MenuItem::with_id(app, "stop", t("Durdur", "Stop"), true, None::<&str>)?;
@@ -101,7 +104,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 
     let menu = Menu::with_items(
         app,
-        &[&focus25, &focus50, &break5, &stop, &sep()?, &size, &toggle, &home, &sep()?, &quit],
+        &[
+            &pet, &play, &sep()?, &focus25, &focus50, &break5, &stop, &sep()?, &size, &sound, &toggle, &home,
+            &sep()?, &quit,
+        ],
     )?;
 
     TrayIconBuilder::with_id("main")

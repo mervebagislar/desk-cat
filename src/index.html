@@ -13,6 +13,11 @@
         <div id="panel-idle">
           <p class="panel-title" data-i18n="title"></p>
           <div class="row">
+            <button id="act-pet" class="act"><span class="ico">♥</span><span data-i18n="pet"></span></button>
+            <button id="act-play" class="act"><span class="ico">●</span><span data-i18n="play"></span></button>
+          </div>
+          <p class="panel-sub" data-i18n="focusTitle"></p>
+          <div class="row">
             <button data-start="focus:25" data-i18n="f25"></button>
             <button data-start="focus:50" data-i18n="f50"></button>
             <button data-start="break:5" class="soft" data-i18n="b5"></button>
@@ -33,7 +38,11 @@
         <video data-clip="rest" muted playsinline preload="auto"></video>
         <video data-clip="watch" muted playsinline preload="auto"></video>
         <video data-clip="play" muted playsinline preload="auto"></video>
+        <video data-clip="meow" muted playsinline preload="auto"></video>
+        <video data-clip="pet" muted playsinline preload="auto"></video>
+        <div id="hand" class="hidden" aria-hidden="true">🖐</div>
       </div>
+      <div id="fx" aria-hidden="true"></div>
     </div>
     <script src="main.js"></script>
   </body>
