@@ -1,10 +1,10 @@
 # Desk Cat 🐾
 
-Masaüstünde yaşayan gerçek bir yavru kedi. Ekranının köşesinde oturur, arada miyavlar, gezinir, uyuklar; sen çalışırken yanında durur. Odak süresini tutar, istersen tarayıcını kapatır, iş dosyanı açıp ekrana çekerek getirir.
+Masaüstünde yaşayan gerçek bir yavru kedi. Ekranının köşesinde gözleri açık kıvrılıp yatar ve nefes alır; arada kalkıp patisini yalar, miyavlar, gezinir, uyuklar. Sen çalışırken yanında durur. Odak süresini tutar, istersen tarayıcını kapatır, iş dosyanı açıp ekrana çekerek getirir.
 
 **macOS** ve **Windows**'ta çalışır.
 
-![Desk Cat: oturuyor, yürüyor, oynuyor, uyuyor](docs/poses.png)
+![Desk Cat: oturuyor, yürüyor, oynuyor, yatıyor, uyuyor](docs/poses.png)
 
 <table>
   <tr>
@@ -44,16 +44,16 @@ Kediye tıklayınca miyavlar ve bir panel açılır. Aynı seçenekler menü çu
 
 | | |
 |---|---|
-| **Sev** | Kedi başını uzatır, mırlar, kalpler uçuşur. Fareyle kedinin üstünde gezinerek de sevebilirsin. |
-| **Oyna** | Sırtüstü yuvarlanıp oynar. |
-| **Yürü** | Ekranın altında biraz gezinir, kenara gelince döner. |
-| **Uyu** | "Uyuyacağım, rahatsız etme beni" der, yatıp kıvrılır, gözlerini kapatır. Üstüne tıklayınca uyanır. |
+| **Sev** | Kedi doğrulup oturur, etrafa bakar, mırlar, kalpler uçuşur. Fareyle kedinin üstünde gezinerek de sevebilirsin. |
+| **Oyna** | Arka ayaklarının üstünde doğrulup patisiyle havayı tokatlar, sonra öne atlar. |
+| **Yürü** | Doğrulup ekranın altında uzunca gezinir, kenara gelince döner, sonra kedilerin oturduğu gibi oturur ve yine yatar. |
+| **Uyu** | "Uyuyacağım, rahatsız etme beni" der, esneyip kıvrılır, gözlerini kapatır. Üstüne tıklayınca uyanır. |
 | **Tarayıcıyı kapat** | Öndeki tarayıcı penceresinin tepesine çıkar, kapatma düğmesine yürür (Mac'te sol üstteki kırmızı düğme, Windows'ta sağ üstteki ✕), patisiyle basar ve geri döner. |
 | **Dosya getir** | Hangi dosyayı (ya da menüden **Klasör getir…** ile klasörü) istediğini sorar, açar ve penceresini ekranın sağ kenarından ortaya çekerek getirir. Dosyayı kedinin üstüne sürükleyip bırakırsan doğrudan onu getirir. |
-| **Odaklan** | Süreyi kendin ayarla: **−** / **+** ile 5'er dakika ya da kutuya yazarak (1–240 dk), sonra **Başlat**. Son seçtiğin süreyi hatırlar. Odak boyunca kedi kıpırdamadan oturur; süre bitince zil çalar, miyavlar ve sevinir. **5 dk mola** da var. |
+| **Odaklan** | Süreyi kendin ayarla: **−** / **+** ile 5'er dakika ya da kutuya yazarak (1–240 dk), sonra **Başlat**. Son seçtiğin süreyi hatırlar. Odak boyunca kedi sakince yatar; süre bitince zil çalar, miyavlar ve sevinir. **5 dk mola** da var. |
 | **İsim** | Panelin başlığındaki **✎** ile kediye isim ver. |
 
-Kendi kendine de arada uzanır, miyavlar, gezinir ve uyuklar.
+Boştayken gözleri açık, kıvrılmış yatar ve nefes alır. Kendi kendine de arada kalkıp patisini yalar, miyavlar, kısa bir tur atar ve uyuklar.
 
 **Menüdeki diğer seçenekler:** 25 / 50 dk odak, durdur, *Odak başlarken tarayıcıyı kapat*, boyut (küçük / orta / büyük), sesi aç / kapat, kediyi gizle / göster, köşeye geri koy, çık.
 
@@ -91,11 +91,11 @@ npx tauri build --bundles app    # Mac uygulamasını derle
 
 ## Kaynaklar
 
-- Oturan, uzanan ve oynayan kedi: Pixabay'deki yeşil ekran videoları (Pixabay lisansı, ücretsiz kullanım). Ayrıntılar `assets/source/SOURCES.md`'de.
-- Yürüyen ve uyuyan kedi: aynı kedinin bir karesinden yapay zekâyla üretildi (Higgsfield, Kling 4.5). Miyav sesi de yürüme videosundan alındı.
+- Kedi: bir kedinin referans fotoğrafından yapay zekâyla üretilmiş yeşil ekran videoları (oturma, yürüme, yalanma, yatma, oyun, uyku; Higgsfield). Yeşil ekran `scripts/build-clips.sh` ile temizlenir. Videolar `assets/ai/` içinde.
+- Miyav sesi: önceki yapay zekâ yürüme videosundan alındı. İlk sürümde kullanılan Pixabay videolarının kaynakları `assets/source/SOURCES.md`'de duruyor, artık kullanılmıyorlar.
 
 ---
 
 ### In English
 
-Desk Cat is a real kitten that lives on your macOS or Windows desktop. It sits in the corner, meows, strolls and naps. It times your focus sessions with a length you choose and meows when time is up. On request it walks to your browser's close button and presses it, and it fetches a work file by pulling its window in from the screen edge. Downloads are on the **Releases** page. The Windows installer is unsigned: choose *More info → Run anyway*. On macOS, allow *Desk Cat* under *Privacy & Security → Accessibility* for fetching and closing windows. The app's interface is in Turkish.
+Desk Cat is a real kitten that lives on your macOS or Windows desktop. It lies curled up with its eyes open and breathing, washes a paw, meows, strolls and naps now and then. It times your focus sessions with a length you choose and meows when time is up. On request it walks to your browser's close button and presses it, and it fetches a work file by pulling its window in from the screen edge. Downloads are on the **Releases** page. The Windows installer is unsigned: choose *More info → Run anyway*. On macOS, allow *Desk Cat* under *Privacy & Security → Accessibility* for fetching and closing windows. The app's interface is in Turkish.
